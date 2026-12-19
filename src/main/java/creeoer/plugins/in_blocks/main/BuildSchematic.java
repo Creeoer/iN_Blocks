@@ -4,6 +4,9 @@ import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import org.bukkit.Location;
 import org.bukkit.block.data.BlockData;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.*;
 
 public final class BuildSchematic {
@@ -46,6 +49,21 @@ public final class BuildSchematic {
     /** Legacy list of non-air block types, including repeated entries. */
     public List<String> getBlockRequirements() {
         return cells.stream().map(c -> c.data.getMaterial().name()).sorted().toList();
+    }
+
+    // Bind issued items to the actual layout, independent of the file encoding.
+    String revision() {
+        try {
+            var digest = MessageDigest.getInstance("SHA-256");
+            digest.update((author + ":" + sizeX + ":" + sizeY + ":" + sizeZ + "\n").getBytes(StandardCharsets.UTF_8));
+            for (Cell cell : cells) {
+                String entry = cell.x + ":" + cell.y + ":" + cell.z + ":" + cell.data.getAsString() + "\n";
+                digest.update(entry.getBytes(StandardCharsets.UTF_8));
+            }
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     public String getName() { return name; }

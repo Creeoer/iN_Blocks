@@ -20,6 +20,8 @@ These are build and automated test targets. Test your actual plugin combination 
 3. Run `/in give YourName cabin`. Look in the direction the building should extend and place the chest on a clear, level site. The bottom layer is at chest height. The near edge of the bounding box starts one block ahead of the chest. Even widths put the extra column on your right.
 4. Use `/in rotate` to turn the preview clockwise by 90 degrees around the chest. Use `/in cancel` to clear it.
 
+Build chests are tied to the source layout. Reissue earlier unversioned items and items for changed builds with /in give.
+
 ## Permissions
 
 | Command or action | Permission |

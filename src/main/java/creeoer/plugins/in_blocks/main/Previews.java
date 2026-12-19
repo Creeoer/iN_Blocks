@@ -48,7 +48,12 @@ final class Previews implements Listener {
                 return;
             }
             try {
-                show(p, plugin.schematics.load(name), anchor, hand, facing);
+                var schematic = plugin.schematics.load(name);
+                if (!plugin.schematics.matches(p.getInventory().getItem(hand), schematic)) {
+                    p.sendMessage("Hold the original chest. Changed or unversioned schematics require a new item.");
+                    return;
+                }
+                show(p, schematic, anchor, hand, facing);
             } catch (IOException | RuntimeException e) {
                 plugin.getLogger().log(Level.WARNING, "Cannot preview " + name, e);
                 p.sendMessage("Cannot preview " + name + ". " + e.getMessage());

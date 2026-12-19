@@ -51,6 +51,7 @@ class PreviewTest {
         var plan = new BuildSchematic("tower", Facing.NORTH, 1, 1,
             List.of(new BuildSchematic.Cell(0, 0, 0, data)));
         when(plugin.schematics.load("tower")).thenReturn(plan);
+        when(plugin.schematics.matches(held, plan)).thenReturn(true);
         var block = mock(Block.class);
         when(world.getBlockAt(any(Location.class))).thenReturn(block);
         when(world.isChunkLoaded(anyInt(), anyInt())).thenReturn(true);
