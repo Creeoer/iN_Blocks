@@ -3,27 +3,34 @@ package creeoer.plugins.in_blocks.main;
 import creeoer.plugins.in_blocks.objects.Lang;
 import org.bukkit.*;
 import org.bukkit.block.Chest;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 
+import java.io.IOException;
+import java.nio.file.*;
 import java.util.*;
 import java.util.logging.Level;
 
 final class Builds implements Listener {
     private final iN_Blocks plugin;
     private final NamespacedKey marker;
+    private final Path file;
     private final Map<UUID, Job> jobs = new HashMap<>();
     private int ticks;
+    private boolean dirty;
 
     private static final class Job {
-        final String name, token;
+        final String name, token, planHash;
         final Location anchor;
         final Facing facing;
         final boolean survival;
@@ -39,6 +46,7 @@ final class Builds implements Listener {
             this.facing = facing;
             this.survival = survival;
             this.steps = steps;
+            this.planHash = fingerprint(steps);
             this.token = token;
             this.started = started;
             this.next = next;
@@ -50,9 +58,65 @@ final class Builds implements Listener {
         }
     }
 
-    Builds(iN_Blocks plugin) {
+    Builds(iN_Blocks plugin) throws IOException {
         this.plugin = plugin;
         marker = new NamespacedKey(plugin, "build");
+        file = plugin.getDataFolder().toPath().resolve("builds.yml");
+        if (!Files.exists(file)) return;
+        var yaml = new YamlConfiguration();
+        try {
+            yaml.load(file.toFile());
+            for (String id : yaml.getKeys(false)) {
+                var data = Objects.requireNonNull(yaml.getConfigurationSection(id));
+                String name = data.getString("name");
+                var facing = Facing.valueOf(data.getString("facing"));
+                var anchor = Objects.requireNonNull(data.getLocation("anchor"));
+                boolean survival = data.getBoolean("survival");
+                var steps = plugin.schematics.load(name).plan(facing, survival);
+                int next = data.getInt("next");
+                if (next < 0 || next >= steps.size() || !fingerprint(steps).equals(data.getString("plan"))) {
+                    throw new IOException("Saved build no longer matches " + name + ". Restore its original schematic.");
+                }
+                jobs.put(UUID.fromString(id), new Job(name, anchor, facing, survival, steps,
+                    data.getString("token"), data.getLong("started"), next));
+            }
+        } catch (InvalidConfigurationException e) {
+            throw new IOException("Invalid builds.yml", e);
+        }
+    }
+
+    private static String fingerprint(List<BuildSchematic.Step> steps) {
+        // Detect changed block states or ordering before applying a saved cursor.
+        int hash = 1;
+        for (var step : steps) {
+            hash = 31 * hash + Objects.hash(step.x(), step.y(), step.z(), step.data().getAsString(),
+                step.cost() == null ? "" : step.cost().name(), step.count());
+        }
+        return Integer.toHexString(hash);
+    }
+
+    boolean save() {
+        if (!dirty) return true;
+        var yaml = new YamlConfiguration();
+        jobs.forEach((id, job) -> {
+            var data = yaml.createSection(id.toString());
+            data.set("name", job.name);
+            data.set("anchor", job.anchor);
+            data.set("facing", job.facing.name());
+            data.set("survival", job.survival);
+            data.set("token", job.token);
+            data.set("started", job.started);
+            data.set("next", job.next);
+            data.set("plan", job.planHash);
+        });
+        try {
+            SchematicManager.save(yaml, file);
+            dirty = false;
+            return true;
+        } catch (IOException e) {
+            plugin.getLogger().log(Level.SEVERE, "Cannot save builds", e);
+            return false;
+        }
     }
 
     boolean start(Player p, String name, Location anchor, Facing facing, List<BuildSchematic.Step> steps, boolean survival) {
@@ -63,7 +127,8 @@ final class Builds implements Listener {
         var chest = (Chest) block.getState();
         chest.getPersistentDataContainer().set(marker, PersistentDataType.STRING, job.token);
         jobs.put(p.getUniqueId(), job);
-        if (!chest.update(false, false)) {
+        dirty = true;
+        if (!chest.update(false, false) || !save()) {
             jobs.remove(p.getUniqueId());
             block.setType(Material.AIR, false);
             p.sendMessage("Could not start build.");
@@ -77,6 +142,8 @@ final class Builds implements Listener {
 
     boolean cancel(Player p) {
         if (jobs.remove(p.getUniqueId()) == null) return false;
+        dirty = true;
+        save();
         p.sendMessage("Build stopped. Placed blocks and unused materials are yours to keep.");
         return true;
     }
@@ -92,6 +159,8 @@ final class Builds implements Listener {
             if (lifetime > 0 && System.currentTimeMillis() - job.started >= lifetime) {
                 jobs.remove(entry.getKey());
                 if (player != null) player.sendMessage("Build expired.");
+                dirty = true;
+                save();
                 continue;
             }
             if (player == null || !player.isOnline() || player.getWorld() != job.anchor.getWorld()) continue;
@@ -107,6 +176,7 @@ final class Builds implements Listener {
                 job.pause(player, "Check the server log.");
             }
         }
+        if (ticks % 100 == 0) save();
     }
 
     private void advance(Player p, Job job, int budget) {
@@ -137,9 +207,11 @@ final class Builds implements Listener {
             at.getBlock().setBlockData(step.data(), false);
             if (cost != null) supplies.removeItem(cost);
             job.waitReason = null;
+            dirty = true;
             job.next++;
             if (job.next == job.steps.size()) {
                 jobs.remove(p.getUniqueId());
+                save();
                 p.sendMessage(Lang.COMPLETE.toString());
                 return;
             }
@@ -192,4 +264,6 @@ final class Builds implements Listener {
     public void broken(BlockBreakEvent event) {
         if (event.getPlayer().getUniqueId().equals(owner(event.getBlock().getLocation()))) cancel(event.getPlayer());
     }
+
+    @EventHandler public void quit(PlayerQuitEvent event) { if (has(event.getPlayer())) save(); }
 }

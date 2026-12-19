@@ -52,5 +52,6 @@ public final class iN_Blocks extends JavaPlugin {
     @Override
     public void onDisable() {
         if (previews != null) previews.closeAll();
+        if (builds != null) builds.save();
     }
 }

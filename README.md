@@ -23,7 +23,7 @@ These are build and automated test targets. Test your actual plugin combination 
 
 The plugin places block data, including orientation, into air only. It skips schematic air, never clears terrain and does not paste inventories, block entity NBT, entities or biomes. Keep schematics small and trusted. The default bounding volume limit is 32,768 blocks. Blocks without an obtainable placement item may require survival mode off. Costs are per block, with adjustments for double slabs, beds and bisected plants or doors. Review unusual blocks and fluids before selling schematics.
 
-Each player can have one build. Leaving pauses construction. Rejoining the same world resumes it. Expiry is measured from confirmation. Breaking your build chest or using `/in cancel` stops work. Already placed blocks stay, and unused supplies remain accessible. The original token is spent on confirmation.
+Each player can have one build. Leaving pauses construction. Rejoining the same world resumes it. Progress is saved on quit, clean shutdown and every five seconds while changing. Keep the original schematic and world available on restart. A missing or changed plan stops startup to avoid replaying the wrong blocks. Expiry is measured from confirmation. Breaking your build chest or using `/in cancel` stops work. Already placed blocks stay, and unused supplies remain accessible. The original token is spent on confirmation.
 
 Build chests are tied to the source layout. Reissue earlier unversioned items and items for changed builds with /in give.
 
@@ -63,8 +63,12 @@ getServer().getServicesManager().register(BuildProtection.class,
 
 Back up the world and plugin data. Finish or cancel old builds first. Keep `schematics/` and `schematics.yml`. Old `.schematic` files use WorldEdit's legacy reader and recorded 1.6 directions are corrected by 180 degrees. Unindexed files default to north. New files use Sponge v3 `.schem`. Names allow 1–64 letters, digits, hyphens and underscores. Duplicate stems, including names differing only in case, block loading and deletion until you rename the files. Integrations using iNPlaceEvent can read sizeX, sizeY, sizeZ and getBlockRequirements() on the source schematic. Recompile users of getRegion() for WorldEdit 7 Clipboard in place of CuboidClipboard. Preview each import before use.
 
+Reissue old build items with `/in give`. Names and lore alone no longer authorize builds. Old `currentBuilds.yml` records omit rotation, so they are left untouched. New jobs use `builds.yml` and player UUIDs. Review existing config and language files against `src/main/resources`. Existing `Options.check-radius` values now apply symmetrically around the building.
+
 ## Build and test
 
 Install a JDK 25 discoverable by Gradle. Run `.\gradlew.bat clean build` on Windows or `./gradlew clean build` on Linux and macOS. Output is `build/libs/iN_Blocks-2.0.0.jar`. The Gradle 9.9.4 wrapper verifies the distribution checksum. Spigot and the WorldEdit 7.4.6 API are compile-only. The JAR bundles ProtectionLib 1.8.1.
 
 The default build compiles once against Spigot 26.3, then runs the same tests against 26.3 (`test`) and 26.4.1 (`compatibilityTest`). Both tasks use the WorldEdit 7.4.6 API. To check a later Spigot API without changing the release target, run `.\gradlew.bat compatibilityTest "-PnewerMinecraft=26.4.1"` with the desired version.
+
+Tests cover yaw boundaries, all 16 direction pairs, block-state rotation calls, cost rules, input validation, separate player previews, cancellation, item switching, protection denials and restart progress. The server objects are mocked. For an in-game check, use a rectangular hut with an offset door and stairs, try all four headings, compare the final build to the preview and repeat across a claim boundary as a non-owner. Verify a denied far corner consumes nothing and that revoking access mid-build stops the next write.
