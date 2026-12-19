@@ -19,9 +19,15 @@ repositories {
         url = uri('https://maven.enginehub.org/repo/')
         content { includeGroupByRegex 'com[.]sk89q.*'; includeGroupByRegex 'org[.]enginehub.*' }
     }
+    maven {
+        url = uri('https://repo.oraxen.com/releases/')
+        content { includeGroup 'io.th0rgal' }
+    }
 }
 
 configurations {
+    bundled
+    implementation.extendsFrom bundled
     testImplementation.extendsFrom compileOnly
 }
 
@@ -39,6 +45,7 @@ dependencies {
     for (module in ['core', 'bukkit']) {
         compileOnly("com.sk89q.worldedit:worldedit-${module}:7.4.6") { transitive = false }
     }
+    bundled('io.th0rgal:protectionlib:1.8.1') { transitive = false }
 
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -51,6 +58,11 @@ def pluginVersion = project.version
 processResources {
     inputs.property 'version', pluginVersion
     filesMatching('plugin.yml') { expand(version: pluginVersion) }
+}
+jar {
+    from({ configurations.bundled.collect { zipTree(it) } }) {
+        include 'io/th0rgal/protectionlib/**'
+    }
 }
 test { useJUnitPlatform() }
 

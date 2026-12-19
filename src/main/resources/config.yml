@@ -2,6 +2,8 @@ Options:
   preview-time: 10
   # Case-sensitive names requiring in.<name> before placement.
   permissions: []
+  # Require these protection plugins or registered service providers even if absent.
+  required-protections: []
   # Maximum clipboard volume, including air.
   max-volume: 32768
   use-lore: false

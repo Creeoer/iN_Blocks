@@ -35,12 +35,27 @@ Build chests are tied to the source layout. Reissue earlier unversioned items an
 
 These permissions default to operators.
 
+## Claims and protection
+
+The chest respects the original Bukkit placement event. The plugin checks the chest and every rotated target before showing or rotating a preview. It enforces world borders, loaded chunks, build height and spawn protection. Operators still go through plugin checks. A detected adapter failure blocks previews until fixed and reloaded.
+
+- Direct hooks cover [FactionsUUID 4](https://github.com/FactionsU/UID), [SaberFactions](https://github.com/SaberLLC/Saber-Factions), Towny, Lands, RedProtect and PreciousStones. The Factions name also supports the older FactionsUUID adapter.
+- [ProtectionLib](https://github.com/oraxen/protectionlib) supplies individual adapters for WorldGuard, GriefPrevention, PlotSquared, BentoBox, Residence, HuskClaims, HuskTowns, CrashClaim and NoBuildPlus. Plot roads are checked separately. Forks or API changes can make an adapter incompatible.
+- For a protected server, set `Options.required-protections` to the actual plugin names, for example `[WorldGuard, FactionsUUID]`. Missing required hooks block previews. The default empty list permits servers with no claims plugins.
+- Other plugins can register `creeoer.plugins.in_blocks.main.BuildProtection` through Bukkit's ServicesManager. All registered providers must allow each block. A plugin that only listens for normal block placements will see the initial chest, with no guarantee of coverage beyond it.
+
+```java
+getServer().getServicesManager().register(BuildProtection.class,
+    (player, location, material) -> myClaims.canPlace(player, location, material),
+    this, ServicePriority.Normal);
+```
+
 ## Upgrading from 1.6
 
 Back up the world and plugin data. Finish or cancel old builds first. Keep `schematics/` and `schematics.yml`. Old `.schematic` files use WorldEdit's legacy reader and recorded 1.6 directions are corrected by 180 degrees. Unindexed files default to north. New files use Sponge v3 `.schem`. Names allow 1–64 letters, digits, hyphens and underscores. Duplicate stems, including names differing only in case, block loading and deletion until you rename the files. Integrations using iNPlaceEvent can read sizeX, sizeY, sizeZ and getBlockRequirements() on the source schematic. Recompile users of getRegion() for WorldEdit 7 Clipboard in place of CuboidClipboard. Preview each import before use.
 
 ## Build and test
 
-Install a JDK 25 discoverable by Gradle. Run `.\gradlew.bat clean build` on Windows or `./gradlew clean build` on Linux and macOS. Output is `build/libs/iN_Blocks-2.0.0.jar`. The Gradle 9.9.4 wrapper verifies the distribution checksum. Spigot and the WorldEdit 7.4.6 API are compile-only.
+Install a JDK 25 discoverable by Gradle. Run `.\gradlew.bat clean build` on Windows or `./gradlew clean build` on Linux and macOS. Output is `build/libs/iN_Blocks-2.0.0.jar`. The Gradle 9.9.4 wrapper verifies the distribution checksum. Spigot and the WorldEdit 7.4.6 API are compile-only. The JAR bundles ProtectionLib 1.8.1.
 
 The default build compiles once against Spigot 26.3, then runs the same tests against 26.3 (`test`) and 26.4.1 (`compatibilityTest`). Both tasks use the WorldEdit 7.4.6 API. To check a later Spigot API without changing the release target, run `.\gradlew.bat compatibilityTest "-PnewerMinecraft=26.4.1"` with the desired version.

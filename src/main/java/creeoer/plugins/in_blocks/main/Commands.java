@@ -74,7 +74,7 @@ final class Commands implements CommandExecutor {
                 }
                 case "reload" -> {
                     plugin.reloadSettings();
-                    sender.sendMessage("Reloaded settings.");
+                    sender.sendMessage("Reloaded settings and protection checks.");
                 }
             }
         } catch (EmptyClipboardException e) {
