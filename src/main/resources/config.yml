@@ -7,5 +7,10 @@ Options:
   check-radius: 5
   # Maximum clipboard volume, including air.
   max-volume: 32768
+  # Per player, 1 through 200.
+  blocksPerSecond: 7
   use-lore: false
   survival-mode: true
+  sound: false
+  # Minutes from initial confirmation, zero disables expiration.
+  expiry-time: 1200

@@ -12,6 +12,7 @@ import java.util.logging.Level;
 public final class iN_Blocks extends JavaPlugin {
     SchematicManager schematics;
     RegionManager regions;
+    Builds builds;
     Previews previews;
 
     @Override
@@ -20,10 +21,13 @@ public final class iN_Blocks extends JavaPlugin {
             saveDefaultConfig();
             schematics = new SchematicManager(this);
             reloadSettings();
+            builds = new Builds(this);
             previews = new Previews(this);
             var pm = getServer().getPluginManager();
+            pm.registerEvents(builds, this);
             pm.registerEvents(previews, this);
             getCommand("in").setExecutor(new Commands(this));
+            getServer().getScheduler().runTaskTimer(this, builds::tick, 1L, 1L);
         } catch (IOException | RuntimeException | LinkageError e) {
             getLogger().log(Level.SEVERE, "Initialization failed", e);
             getServer().getPluginManager().disablePlugin(this);
@@ -38,7 +42,6 @@ public final class iN_Blocks extends JavaPlugin {
         Lang.setFile(YamlConfiguration.loadConfiguration(lang));
         regions = new RegionManager(this);
     }
-
 
     boolean survival() { return getConfig().getBoolean("Options.survival-mode", true); }
 

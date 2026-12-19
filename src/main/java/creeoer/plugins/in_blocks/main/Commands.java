@@ -28,9 +28,9 @@ final class Commands implements CommandExecutor {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) return false;
         String sub = args[0].toLowerCase(Locale.ROOT);
-        if (sender instanceof Player p && Set.of("rotate", "cancel").contains(sub)) {
-            if (!plugin.previews.answer(p, sub)) {
-                p.sendMessage("No active preview.");
+        if (sender instanceof Player p && Set.of("yes", "rotate", "cancel").contains(sub)) {
+            if (!plugin.previews.answer(p, sub) && !(sub.equals("cancel") && plugin.builds.cancel(p))) {
+                p.sendMessage("No active preview or build.");
             }
             return true;
         }
@@ -57,7 +57,7 @@ final class Commands implements CommandExecutor {
                 }
                 case "delete" -> {
                     if (args.length != 2) return false;
-                    if (plugin.previews.uses(args[1])) {
+                    if (plugin.builds.uses(args[1]) || plugin.previews.uses(args[1])) {
                         throw new IllegalArgumentException("That schematic is still in use.");
                     }
                     plugin.schematics.delete(args[1]);

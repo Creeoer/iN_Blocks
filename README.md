@@ -1,6 +1,6 @@
 # iN_Blocks 2.0
 
-Preview a WorldEdit structure from a build chest. This migration stage only sends a preview to the player. It does not consume the chest or change the world.
+Turn a WorldEdit clipboard into a build chest. Place the chest, preview the structure, then supply materials while it builds from the bottom up.
 
 ## Server setup
 
@@ -13,12 +13,17 @@ Use Java 25. Install iN_Blocks and the Bukkit edition of WorldEdit in `plugins/`
 
 These are build and automated test targets. Test your actual plugin combination on a staging server before opening it to players. Bukkit's standard main-thread scheduler is required.
 
-## First preview
+## First build
 
 1. Select an asymmetric structure with WorldEdit and run `//copy`. Include only the desired blocks. Leave out the ground if the structure will sit on top of existing terrain.
 2. Look at its entrance from outside, then run `/in create cabin`. Your view direction at creation is the reference. WorldEdit clipboard rotations and flips are applied on save.
 3. Run `/in give YourName cabin`. Look in the direction the building should extend and place the chest on a clear, level site. The bottom layer is at chest height. The near edge of the bounding box starts one block ahead of the chest. Even widths put the extra column on your right.
-4. Use `/in rotate` to turn the preview clockwise by 90 degrees around the chest. Use `/in cancel` to clear it.
+4. Use `/in rotate` to turn the preview clockwise by 90 degrees around the chest. Keep the item in the same hand and use `/in yes` or `/in cancel`. During preview the chat replies `yes`, `rotate`, `no` and `cancel` work too. Changing worlds, disconnecting or timing out clears the preview.
+5. With `Options.survival-mode` enabled, put plain materials into the build chest. The item lore lists totals. The build pauses for missing supplies, obstacles, lost permissions or unloaded chunks. Set survival mode to false to build without supplies.
+
+The plugin places block data, including orientation, into air only. It skips schematic air, never clears terrain and does not paste inventories, block entity NBT, entities or biomes. Keep schematics small and trusted. The default bounding volume limit is 32,768 blocks. Blocks without an obtainable placement item may require survival mode off. Costs are per block, with adjustments for double slabs, beds and bisected plants or doors. Review unusual blocks and fluids before selling schematics.
+
+Each player can have one build. Leaving pauses construction. Rejoining the same world resumes it. Expiry is measured from confirmation. Breaking your build chest or using `/in cancel` stops work. Already placed blocks stay, and unused supplies remain accessible. The original token is spent on confirmation.
 
 Build chests are tied to the source layout. Reissue earlier unversioned items and items for changed builds with /in give.
 
@@ -37,16 +42,16 @@ These permissions default to operators.
 
 ## Claims and protection
 
-The chest respects the original Bukkit placement event. The plugin checks the chest and every rotated target before showing or rotating a preview. It enforces world borders, loaded chunks, build height and spawn protection. Operators still go through plugin checks. A detected adapter failure blocks previews until fixed and reloaded.
+The chest respects the original Bukkit placement event. The plugin checks the chest and every rotated target before preview and confirmation, and checks again during construction. It enforces world borders, loaded chunks, build height and spawn protection. Operators still go through plugin checks. A detected adapter failure stops building until fixed and reloaded.
 
 `Options.check-radius` defaults to `5`. Leave five blocks between the nearest part of the structure and land where the player cannot build. A protected block five positions away leaves only four intervening blocks, so placement fails. Six positions away passes. Set the value to 0 for direct placement checks only. Values outside 0–32 block placement to avoid excessive work on the server thread. Apply changes with `/in reload`.
 
-The buffer extends in both horizontal axes, including diagonal corners, at each placed block's height. It follows the rotated non-air blocks. The supply chest gets its own direct check. Ordinary blocks in the buffer are fine, but the buffer must be inside the world border, in loaded chunks and permitted by the protection providers.
+The buffer extends in both horizontal axes, including diagonal corners, at each placed block's height. It follows the rotated non-air blocks. The supply chest gets its own direct check. Ordinary blocks in the buffer are fine, but the buffer must be inside the world border, in loaded chunks and permitted by the protection providers. Construction pauses if the next block loses clearance.
 
 - Direct hooks cover [FactionsUUID 4](https://github.com/FactionsU/UID), [SaberFactions](https://github.com/SaberLLC/Saber-Factions), Towny, Lands, RedProtect and PreciousStones. The Factions name also supports the older FactionsUUID adapter and MassiveCore boards. For MassiveCore, wilderness and the player's own faction are allowed, with safe zones and war zones excluded.
 - [ProtectionLib](https://github.com/oraxen/protectionlib) supplies individual adapters for WorldGuard, GriefPrevention, PlotSquared, BentoBox, Residence, HuskClaims, HuskTowns, CrashClaim and NoBuildPlus. Plot roads are checked separately. Forks or API changes can make an adapter incompatible.
 - iN_Blocks detects supported protection plugins automatically at startup and on `/in reload`. Servers without a claims plugin can build with the standard world and spawn checks. If a protection plugin is absent at startup, its claims cannot be checked.
-- Other plugins can register `creeoer.plugins.in_blocks.main.BuildProtection` through Bukkit's ServicesManager. All registered providers must allow each block. A plugin that only listens for normal block placements will see the initial chest, with no guarantee of coverage beyond it.
+- Other plugins can register `creeoer.plugins.in_blocks.main.BuildProtection` through Bukkit's ServicesManager. All registered providers must allow each block. A plugin that only listens for normal block placements will see the initial chest, with no guarantee of coverage beyond it. The cancellable `iNPlaceEvent` is also available for whole-build policies.
 
 ```java
 getServer().getServicesManager().register(BuildProtection.class,

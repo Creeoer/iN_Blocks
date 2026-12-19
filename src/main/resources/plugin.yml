@@ -8,8 +8,8 @@ softdepend: [WorldGuard, FactionsUUID, Factions, SaberFactions, Towny, GriefPrev
 
 commands:
   in:
-    description: Manage schematics and preview builds
-    usage: "/in create <name> | give <player> <name> [1-64] | delete <name> | list | reload | rotate | cancel"
+    description: Manage schematics and confirm builds
+    usage: "/in create <name> | give <player> <name> [1-64] | delete <name> | list | reload | rotate | yes | cancel"
 
 permissions:
   in.create:

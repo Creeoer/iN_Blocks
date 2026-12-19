@@ -1,5 +1,6 @@
 package creeoer.plugins.in_blocks.main;
 
+import creeoer.plugins.in_blocks.events.iNPlaceEvent;
 import creeoer.plugins.in_blocks.objects.Lang;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -22,7 +23,7 @@ final class Previews implements Listener {
     private final Map<UUID, Preview> active = new ConcurrentHashMap<>();
 
     private record Preview(Player player, BuildSchematic schematic, Location anchor, EquipmentSlot hand,
-                           Facing facing, List<BuildSchematic.Step> steps, BukkitTask timeout) {}
+                           Facing facing, List<BuildSchematic.Step> steps, boolean survival, BukkitTask timeout) {}
 
     Previews(iN_Blocks plugin) { this.plugin = plugin; }
 
@@ -39,8 +40,8 @@ final class Previews implements Listener {
         // Wait for Bukkit to roll back the cancelled chest before checking the anchor.
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (!p.isOnline() || p.getWorld() != anchor.getWorld()) return;
-            if (active.containsKey(p.getUniqueId())) {
-                p.sendMessage("Finish or cancel your existing preview first.");
+            if (active.containsKey(p.getUniqueId()) || plugin.builds.has(p)) {
+                p.sendMessage("Finish or cancel your existing preview or build first.");
                 return;
             }
             if (!plugin.permitted(p, name)) {
@@ -75,7 +76,8 @@ final class Previews implements Listener {
     }
 
     private void show(Player p, BuildSchematic schematic, Location anchor, EquipmentSlot hand, Facing facing) {
-        var steps = schematic.plan(facing, plugin.survival());
+        boolean survival = plugin.survival();
+        var steps = schematic.plan(facing, survival);
         if (!clear(p, anchor, steps)) {
             p.sendMessage(Lang.BAD_PLACE.toString());
             return;
@@ -87,7 +89,7 @@ final class Previews implements Listener {
             close(p);
             p.sendMessage("Preview expired.");
         }, seconds * 20L);
-        active.put(p.getUniqueId(), new Preview(p, schematic, anchor, hand, facing, steps, timer));
+        active.put(p.getUniqueId(), new Preview(p, schematic, anchor, hand, facing, steps, survival, timer));
         for (var step : steps) p.sendBlockChange(step.at(anchor), step.data());
         p.sendMessage(Lang.PREVIEW.toString().replace("%n", Integer.toString(seconds)) + " (" + facing + ")");
     }
@@ -97,7 +99,7 @@ final class Previews implements Listener {
         var player = event.getPlayer();
         var preview = active.get(player.getUniqueId());
         String reply = event.getMessage().trim().toLowerCase(Locale.ROOT);
-        if (preview == null || !Set.of("no", "rotate", "cancel").contains(reply)) return;
+        if (preview == null || !Set.of("yes", "no", "rotate", "cancel").contains(reply)) return;
         event.setCancelled(true);
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (active.get(player.getUniqueId()) == preview) answer(player, reply);
@@ -109,6 +111,26 @@ final class Previews implements Listener {
         if (preview == null) return false;
         if (reply.equals("rotate")) {
             show(p, preview.schematic, preview.anchor, preview.hand, preview.facing.turn(1));
+        } else if (reply.equals("yes")) {
+            var anchor = preview.anchor;
+            String name = preview.schematic.getName();
+            if (plugin.builds.has(p) || !plugin.permitted(p, name) || !clear(p, anchor, preview.steps)) {
+                p.sendMessage(Lang.BAD_PLACE.toString());
+                return true;
+            }
+            var event = new iNPlaceEvent(name, p, anchor.clone(), anchor.getBlock(), preview.schematic);
+            plugin.getServer().getPluginManager().callEvent(event);
+            var held = p.getInventory().getItem(preview.hand);
+            if (event.isCancelled() || !plugin.schematics.matches(held, preview.schematic) || held.getAmount() < 1
+                    || !plugin.regions.allows(p, anchor, Material.CHEST) || !anchor.getBlock().getType().isAir()) {
+                p.sendMessage(Lang.BAD_PLACE.toString());
+                return true;
+            }
+            if (plugin.builds.start(p, name, anchor, preview.facing, preview.steps, preview.survival)) {
+                held.setAmount(held.getAmount() - 1);
+                p.getInventory().setItem(preview.hand, held.getAmount() == 0 ? null : held);
+                p.sendMessage(Lang.SUCCESS_PLACE.toString());
+            }
         } else {
             p.sendMessage(Lang.CANCEL.toString());
         }

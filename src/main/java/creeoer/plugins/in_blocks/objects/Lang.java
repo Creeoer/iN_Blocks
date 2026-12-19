@@ -4,12 +4,16 @@ import org.bukkit.configuration.file.FileConfiguration;
 
 public enum Lang {
     BAD_PLACE("no-place", "Cannot build here."),
+    SUCCESS_PLACE("place", "Construction started."),
     NO_PERM("no-perm", "You do not have permission."),
+    COMPLETE("building-completed", "Building completed!"),
     CREATE("create", "Saved %s facing %d."),
     DELETE("delete", "Deleted %s."),
     CONSOLE("console", "Run this command in game."),
-    PREVIEW("preview", "Type rotate or cancel within %n seconds."),
+    PREVIEW("preview", "Type yes, rotate or cancel within %n seconds."),
     CANCEL("build-cancel", "Placement cancelled."),
+    BREAK_CHEST_OWNER("break-chest-owner", "Only the owner can break this build chest."),
+    INTERACT_CHEST("interact-chest", "Only the owner can use this build chest."),
     EMPTY_CLIPBOARD("empty-clipboard", "Your WorldEdit clipboard is empty.");
 
     private static FileConfiguration messages;
