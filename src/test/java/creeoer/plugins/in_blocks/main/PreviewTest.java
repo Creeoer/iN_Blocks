@@ -179,4 +179,14 @@ class PreviewTest {
         verify(plugin.builds, never()).start(any(), any(), any(), any(), any(), anyBoolean());
         verify(held, never()).setAmount(anyInt());
     }
+
+    @Test
+    void previewUsesConfiguredTimeAndDirectionText() {
+        var language = new YamlConfiguration();
+        language.set("messages.preview", "&a%d / %n");
+        language.set("directions.SOUTH", "South");
+        Lang.setFile(language);
+        Player player = preview(10);
+        verify(player).sendMessage("§aSouth / 10");
+    }
 }

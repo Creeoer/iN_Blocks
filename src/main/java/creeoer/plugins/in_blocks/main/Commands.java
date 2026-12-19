@@ -21,69 +21,79 @@ final class Commands implements CommandExecutor {
             int n = Integer.parseInt(value);
             if (n >= 1 && n <= 64) return n;
         } catch (NumberFormatException ignored) {}
-        throw new IllegalArgumentException("Amount must be 1 to 64.");
+        throw Lang.INVALID_AMOUNT.problem();
+    }
+
+    private boolean usage(CommandSender sender, Lang help) {
+        Lang.SYNTAX.send(sender);
+        help.send(sender);
+        return true;
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length == 0) return false;
+        if (args.length == 0) {
+            Lang.COMMANDS.send(sender);
+            return true;
+        }
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (sender instanceof Player p && Set.of("yes", "rotate", "cancel").contains(sub)) {
             if (!plugin.previews.answer(p, sub) && !(sub.equals("cancel") && plugin.builds.cancel(p))) {
-                p.sendMessage("No active preview or build.");
+                Lang.NO_ACTIVE.send(p);
             }
             return true;
         }
-        if (!Set.of("list", "reload", "create", "delete", "give").contains(sub)) return false;
+        if (!Set.of("list", "reload", "create", "delete", "give").contains(sub)) return usage(sender, Lang.COMMANDS);
         if (!sender.hasPermission("in." + (sub.equals("delete") ? "remove" : sub))) {
-            sender.sendMessage(Lang.NO_PERM.toString());
+            Lang.NO_PERM.send(sender);
             return true;
         }
         try {
             switch (sub) {
                 case "list" -> {
                     var names = plugin.schematics.names();
-                    sender.sendMessage(names.isEmpty() ? "No schematics." : String.join(", ", names));
+                    if (names.isEmpty()) Lang.LIST_EMPTY.send(sender);
+                    else Lang.LIST.send(sender, String.join(", ", names));
                 }
                 case "create" -> {
-                    if (args.length != 2) return false;
+                    if (args.length != 2) return usage(sender, Lang.CREATE_USAGE);
                     if (!(sender instanceof Player player)) {
-                        sender.sendMessage(Lang.CONSOLE.toString());
+                        Lang.CONSOLE.send(sender);
                         return true;
                     }
                     plugin.schematics.create(player, args[1]);
-                    player.sendMessage(Lang.CREATE.toString().replace("%s", args[1])
-                        .replace("%d", Facing.fromYaw(player.getLocation().getYaw()).name()));
+                    Lang.CREATE.send(player, args[1], Facing.fromYaw(player.getLocation().getYaw()));
                 }
                 case "delete" -> {
-                    if (args.length != 2) return false;
+                    if (args.length != 2) return usage(sender, Lang.DELETE_USAGE);
                     if (plugin.builds.uses(args[1]) || plugin.previews.uses(args[1])) {
-                        throw new IllegalArgumentException("That schematic is still in use.");
+                        throw Lang.IN_USE.problem(args[1]);
                     }
                     plugin.schematics.delete(args[1]);
-                    sender.sendMessage(Lang.DELETE.toString().replace("%s", args[1]));
+                    Lang.DELETE.send(sender, args[1]);
                 }
                 case "give" -> {
-                    if (args.length < 3 || args.length > 4) return false;
+                    if (args.length < 3 || args.length > 4) return usage(sender, Lang.GIVE_USAGE);
                     Player target = plugin.getServer().getPlayerExact(args[1]);
-                    if (target == null) throw new IllegalArgumentException("Player is offline.");
-                    var stack = plugin.schematics.item(args[2], args.length == 4 ? amount(args[3]) : 1);
+                    if (target == null) throw Lang.OFFLINE.problem(args[1]);
+                    int count = args.length == 4 ? amount(args[3]) : 1;
+                    var stack = plugin.schematics.item(args[2], count);
                     target.getInventory().addItem(stack).values().forEach(extra ->
                         target.getWorld().dropItemNaturally(target.getLocation(), extra));
-                    sender.sendMessage("Gave " + args[2] + " to " + target.getName());
+                    Lang.GIVE.send(sender, count, args[2], target.getName());
                 }
                 case "reload" -> {
-                    plugin.reloadSettings();
-                    sender.sendMessage("Reloaded settings and protection checks.");
+                    if (plugin.reloadSettings()) Lang.RELOAD.send(sender);
+                    else Lang.RELOAD_FAILED.send(sender);
                 }
             }
         } catch (EmptyClipboardException e) {
-            sender.sendMessage(Lang.EMPTY_CLIPBOARD.toString());
-        } catch (IllegalArgumentException e) {
-            sender.sendMessage("§c" + e.getMessage());
+            Lang.EMPTY_CLIPBOARD.send(sender);
+        } catch (Lang.Problem e) {
+            e.send(sender);
         } catch (IOException | WorldEditException | RuntimeException e) {
             plugin.getLogger().log(Level.WARNING, "Could not " + sub, e);
-            sender.sendMessage("§cCommand failed. See server log.");
+            Lang.COMMAND_FAILED.send(sender);
         }
         return true;
     }

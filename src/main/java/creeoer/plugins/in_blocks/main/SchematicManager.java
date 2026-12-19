@@ -1,5 +1,6 @@
 package creeoer.plugins.in_blocks.main;
 
+import creeoer.plugins.in_blocks.objects.Lang;
 import com.sk89q.worldedit.*;
 import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldedit.extent.clipboard.BlockArrayClipboard;
@@ -38,7 +39,7 @@ final class SchematicManager {
 
     static void validateName(String name) {
         if (name == null || !name.matches("[a-zA-Z0-9_-]{1,64}")) {
-            throw new IllegalArgumentException("Use 1-64 letters, digits, underscores or hyphens.");
+            throw Lang.INVALID_NAME.problem();
         }
     }
 
@@ -63,11 +64,10 @@ final class SchematicManager {
         validateName(name);
         var matches = files().stream().filter(p -> name.equalsIgnoreCase(stem(p))).toList();
         if (matches.size() > 1) {
-            throw new IllegalArgumentException("Ambiguous schematic " + name
-                + ". Rename the duplicate files before loading or deleting.");
+            throw Lang.AMBIGUOUS_NAME.problem(name);
         }
         if (matches.isEmpty() || !name.equals(stem(matches.getFirst()))) {
-            throw new IllegalArgumentException("Unknown schematic: " + name);
+            throw Lang.UNKNOWN.problem(name);
         }
         return matches.getFirst();
     }
@@ -114,7 +114,7 @@ final class SchematicManager {
     private void checkSize(Clipboard clipboard) {
         var size = clipboard.getDimensions();
         if ((long) size.x() * size.y() * size.z() > plugin.getConfig().getInt("Options.max-volume", 32768)) {
-            throw new IllegalArgumentException("Schematic exceeds Options.max-volume.");
+            throw Lang.TOO_LARGE.problem();
         }
     }
 
@@ -133,7 +133,7 @@ final class SchematicManager {
         }
         var region = new CuboidRegion(min, max);
         if (region.getVolume() > plugin.getConfig().getInt("Options.max-volume", 32768)) {
-            throw new IllegalArgumentException("Transformed selection is too large.");
+            throw Lang.TRANSFORMED_TOO_LARGE.problem();
         }
         var result = new BlockArrayClipboard(region);
         result.setOrigin(BlockVector3.ZERO);
@@ -145,7 +145,7 @@ final class SchematicManager {
     void create(Player player, String name) throws IOException, WorldEditException {
         validateName(name);
         if (names().stream().anyMatch(name::equalsIgnoreCase)) {
-            throw new IllegalArgumentException("Schematic already exists.");
+            throw Lang.ALREADY_EXISTS.problem(name);
         }
         var session = WorldEdit.getInstance().getSessionManager().get(BukkitAdapter.adapt(player));
         var clipboard = transformed(session.getClipboard());
@@ -198,11 +198,11 @@ final class SchematicManager {
         var meta = stack.getItemMeta();
         meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, name);
         meta.getPersistentDataContainer().set(revision, PersistentDataType.STRING, schematic.revision());
-        var label = "§e" + name + " schematic";
+        var label = Lang.LABEL.format(name);
         List<String> lore = new ArrayList<>();
         if (plugin.getConfig().getBoolean("Options.use-lore")) lore.add(label);
         else meta.setDisplayName(label);
-        if (survival) schematic.requirements().forEach((m, n) -> lore.add("§6" + n + " " + m));
+        if (survival) schematic.requirements().forEach((m, n) -> lore.add(Lang.MATERIAL.format(n, m)));
         meta.setLore(lore);
         stack.setItemMeta(meta);
         return stack;

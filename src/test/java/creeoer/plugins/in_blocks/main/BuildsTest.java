@@ -220,6 +220,7 @@ class BuildsTest {
 
     @Test
     void emptyChestPausesThenSpendsOneSupplyPerPlacedBlock() throws Exception {
+        config.set("messages.pause-materials", "&dSupply %m x%n");
         var supplies = mock(Inventory.class);
         when(chest.getBlockInventory()).thenReturn(supplies);
         var builds = new Builds(plugin);
@@ -229,6 +230,7 @@ class BuildsTest {
         try (var items = mockConstruction(ItemStack.class)) {
             builds.tick();
             verify(bottom, never()).setBlockData(any(), anyBoolean());
+            verify(player).sendMessage("§dSupply STONE x1");
             verify(supplies, never()).removeItem(any(ItemStack[].class));
             when(supplies.containsAtLeast(any(), eq(1))).thenReturn(true);
             for (int i = 0; i < 22; i++) builds.tick();

@@ -84,7 +84,9 @@ class ShopTest {
 
     @Test
     void chargesOnceAndDeliversOne() {
+        plugin.getConfig().set("messages.buy", "&bBought %s!");
         shop.buy(event);
+        verify(player).sendMessage("§bBought kiosk!");
         verify(economy).withdrawPlayer(player, 25);
         verify(inventory).addItem(item);
     }

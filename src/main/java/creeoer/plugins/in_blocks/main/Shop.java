@@ -17,7 +17,7 @@ final class Shop implements Listener {
     private final iN_Blocks plugin;
     Shop(iN_Blocks plugin) { this.plugin = plugin; }
 
-    private String label() { return plugin.getConfig().getString("Options.sign-name", "§b[§eiN_Blocks§b]"); }
+    private String label() { return Lang.color(plugin.getConfig().getString("Options.sign-name", "&b[&eiN_Blocks&b]")); }
 
     private boolean enabled() { return plugin.getConfig().getBoolean("Options.economy-enabled"); }
 
@@ -36,10 +36,10 @@ final class Shop implements Listener {
             price(event.getLine(1));
             plugin.schematics.load(event.getLine(2));
             event.setLine(0, label());
-            event.getPlayer().sendMessage(Lang.VALID_SIGN.toString());
+            Lang.VALID_SIGN.send(event.getPlayer());
         } catch (IllegalArgumentException | IOException e) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage(Lang.INVALID_SIGN.toString());
+            Lang.INVALID_SIGN.send(event.getPlayer());
         }
     }
 
@@ -52,31 +52,35 @@ final class Shop implements Listener {
         event.setCancelled(true);
         var player = event.getPlayer();
         if (!player.hasPermission("in.sign.use")) {
-            player.sendMessage(Lang.NO_PERM.toString());
+            Lang.NO_PERM.send(player);
             return;
         }
         var economy = plugin.getServer().getServicesManager().load(Economy.class);
-        if (economy == null || player.getInventory().firstEmpty() == -1) {
-            player.sendMessage("Shop unavailable or inventory full.");
+        if (economy == null) {
+            Lang.SHOP_UNAVAILABLE.send(player);
+            return;
+        }
+        if (player.getInventory().firstEmpty() == -1) {
+            Lang.INVENTORY_FULL.send(player);
             return;
         }
         try {
             int cost = price(front.getLine(1));
             String name = front.getLine(2);
             if (!plugin.permitted(player, name)) {
-                player.sendMessage(Lang.NO_PERM.toString());
+                Lang.NO_PERM.send(player);
                 return;
             }
             var item = plugin.schematics.item(name, 1);
             if (!economy.withdrawPlayer(player, cost).transactionSuccess()) {
-                player.sendMessage(Lang.AFFORD.toString());
+                Lang.AFFORD.send(player, name);
                 return;
             }
             player.getInventory().addItem(item).values().forEach(extra ->
                 player.getWorld().dropItemNaturally(player.getLocation(), extra));
-            player.sendMessage(Lang.BUY.toString());
+            Lang.BUY.send(player, name);
         } catch (IllegalArgumentException | IOException e) {
-            player.sendMessage(Lang.INVALID_SIGN.toString());
+            Lang.INVALID_SIGN.send(player);
         }
     }
 }

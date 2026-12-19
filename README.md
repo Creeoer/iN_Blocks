@@ -41,6 +41,20 @@ Build chests are tied to the source layout. Reissue earlier unversioned items an
 
 These permissions default to operators. Only trusted staff should have create, give, remove or sign definition permissions. For shops, install Vault and an economy provider, leave `Options.economy-enabled` enabled (the 1.6 default), and put `[iN_Blocks]`, a nonnegative integer price and the schematic name on the first three lines of the front of a sign. Only the front is clickable for purchases. Buyers must have permission to place the schematic. Disabling the economy leaves sign edits and clicks alone.
 
+## Messages and colors
+
+Edit `plugins/iN_Blocks/lang.yml` to customize chat, command help, build chest names, material lore and direction names. Use standard `&` colors and formatting. The chat prefix is empty by default. For example, to add a prefix and change the preview prompt, edit the corresponding entries in the file.
+
+```yaml
+prefix: '&8[&biN_Blocks&8] '
+messages:
+  preview: '&aFacing %d. Type yes, rotate or cancel within %n seconds.'
+```
+
+Set a chat message to `''` to silence it. Missing keys use the bundled defaults. Run `/in reload` to apply changes. This closes active previews. New labels apply to newly issued chests. The shop sign header stays in `config.yml` under `Options.sign-name`.
+
+The first upgrade backs up the old language file to `lang.yml.bak` before filling in missing messages and adding the original colors to plain text. Custom translations and explicit colors are preserved. If a reload fails, the previous messages stay active.
+
 ## Claims and protection
 
 The chest respects the original Bukkit placement event. The plugin checks the chest and every rotated target before preview and confirmation, and checks again during construction. It enforces world borders, loaded chunks, build height and spawn protection. Operators still go through plugin checks. A detected adapter failure stops building until fixed and reloaded.
@@ -64,7 +78,7 @@ getServer().getServicesManager().register(BuildProtection.class,
 
 Back up the world and plugin data. Finish or cancel old builds first. Keep `schematics/` and `schematics.yml`. Old `.schematic` files use WorldEdit's legacy reader and recorded 1.6 directions are corrected by 180 degrees. Unindexed files default to north. New files use Sponge v3 `.schem`. Names allow 1–64 letters, digits, hyphens and underscores. Duplicate stems, including names differing only in case, block loading and deletion until you rename the files. Integrations using iNPlaceEvent can read sizeX, sizeY, sizeZ and getBlockRequirements() on the source schematic. Recompile users of getRegion() for WorldEdit 7 Clipboard in place of CuboidClipboard. Preview each import before use.
 
-Reissue old build items with `/in give`. Names and lore alone no longer authorize builds. Old `currentBuilds.yml` records omit rotation, so they are left untouched. New jobs use `builds.yml` and player UUIDs. Review existing config and language files against `src/main/resources`. Existing `Options.check-radius` values now apply symmetrically around the building.
+Reissue old build items with `/in give`. Names and lore alone no longer authorize builds. Old `currentBuilds.yml` records omit rotation, so they are left untouched. New jobs use `builds.yml` and player UUIDs. Review existing settings against `src/main/resources/config.yml`. Existing `Options.check-radius` values now apply symmetrically around the building.
 
 ## Build and test
 

@@ -1,12 +1,14 @@
 package creeoer.plugins.in_blocks.main;
 
 import creeoer.plugins.in_blocks.objects.Lang;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.logging.Level;
 
 public final class iN_Blocks extends JavaPlugin {
@@ -35,15 +37,38 @@ public final class iN_Blocks extends JavaPlugin {
         }
     }
 
-    void reloadSettings() {
+    boolean reloadSettings() {
         if (previews != null) previews.closeAll();
         reloadConfig();
         var lang = new File(getDataFolder(), "lang.yml");
         if (!lang.exists()) saveResource("lang.yml", false);
-        Lang.setFile(YamlConfiguration.loadConfiguration(lang));
+        boolean loaded = loadLanguage(lang);
         regions = new RegionManager(this);
         if (getConfig().getBoolean("Options.economy-enabled") && !getServer().getPluginManager().isPluginEnabled("Vault")) {
             getLogger().warning("Shop signs disabled because Vault is missing.");
+        }
+        return loaded;
+    }
+
+    boolean loadLanguage(File file) {
+        var language = new YamlConfiguration();
+        try {
+            language.load(file);
+            if (language.contains("messages") && !language.isConfigurationSection("messages")) {
+                throw new InvalidConfigurationException("messages must contain YAML keys");
+            }
+            if (!language.contains("prefix") && !language.contains("items.label")) {
+                var original = file.toPath();
+                var backup = original.resolveSibling("lang.yml.bak");
+                if (!Files.exists(backup)) Files.copy(original, backup);
+                Lang.upgrade(language);
+                SchematicManager.save(language, original);
+            }
+            Lang.setFile(language);
+            return true;
+        } catch (IOException | InvalidConfigurationException e) {
+            getLogger().log(Level.SEVERE, "Could not load lang.yml. Keeping previous messages or defaults.", e);
+            return false;
         }
     }
 

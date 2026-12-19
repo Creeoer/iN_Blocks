@@ -1,18 +1,94 @@
+# Use standard Minecraft & colors and formatting, including &r to reset.
+# Leave empty for no chat prefix. Example: '&8[&biN_Blocks&8] '
+prefix: ''
+
+# %s = schematic, %d = direction, %p = player, %n = count or seconds
+# %m = material, %x/%y/%z = coordinates, %l = list of schematics
+# An empty message disables that chat notification.
 messages:
-  no-place: 'Cannot build here. Check for obstacles, nearby chests, protected areas and unloaded chunks.'
-  place: 'Construction started.'
-  no-perm: 'You do not have permission.'
-  invalid-sign: 'Invalid shop sign or missing permission.'
-  valid-sign: 'Shop sign created.'
-  building-completed: 'Building completed!'
-  buy: 'Build chest purchased.'
-  afford: 'You cannot afford this build chest.'
-  create: 'Saved %s facing %d.'
-  delete: 'Deleted %s.'
-  console: 'Run this command in game.'
-  preview: 'Keep the chest in hand. Type yes, rotate or cancel within %n seconds.'
-  build-cancel: 'Placement cancelled.'
-  break-chest: 'Build rolled back. Chest and materials returned.'
-  break-chest-owner: 'Only the owner can break this build chest.'
-  interact-chest: 'Only the owner can use this build chest.'
-  empty-clipboard: 'Your WorldEdit clipboard is empty. Use //copy first.'
+  # Commands
+  commands: '&c/in create <name> | give <player> <name> [1-64] | delete <name> | list | reload | rotate | yes | cancel'
+  syntax-error: '&cIncorrect syntax.'
+  create-usage: '&bUsage: /in create <name>'
+  delete-usage: '&bUsage: /in delete <name>'
+  give-usage: '&bUsage: /in give <player> <name> [1-64]'
+  no-perm: '&cYou do not have permission.'
+  console: '&cRun this command in game.'
+  create: '&bSaved %s facing %d.'
+  delete: '&bDeleted %s.'
+  give: '&bGave %p %s x%n.'
+  list: '&e%l'
+  list-empty: '&cNo schematics.'
+  invalid-amount: '&cAmount must be 1 to 64.'
+  offline: '&cPlayer %p is offline.'
+  reload: '&aReloaded settings, messages and protection checks.'
+  reload-failed: '&cCould not load lang.yml. Check the server log.'
+  command-failed: '&cCommand failed. See the server log.'
+
+  # Schematics
+  empty-clipboard: '&cYour WorldEdit clipboard is empty. Use //copy first.'
+  empty-schematic: '&cThis schematic contains no blocks.'
+  invalid-name: '&cUse 1-64 letters, digits, underscores or hyphens.'
+  ambiguous-name: '&cMore than one schematic is named %s. Rename the duplicates first.'
+  exists: '&cUnknown schematic: %s.'
+  already-exists: '&cA schematic named %s already exists.'
+  in-use: '&cThe schematic %s is still in use.'
+  too-large: '&cThe schematic exceeds the configured volume limit.'
+  transformed-too-large: '&cThe transformed selection exceeds the configured volume limit.'
+  no-survival-item: '&cNo survival item is available for %m.'
+  mismatched-half: '&cMissing or mismatched half of %m.'
+  unpaired-half: '&cThe schematic contains an unpaired upper block or bed head.'
+
+  # Preview and placement
+  preview: '&aKeep the chest in hand. Type yes, rotate or cancel within %n seconds. (%d)'
+  preview-error: '&cFinish or cancel your existing preview or build first.'
+  preview-expired: '&cPreview expired.'
+  preview-failed: '&cCannot preview %s. Check the server log.'
+  wrong-chest: '&cHold the original chest. Changed or unversioned schematics require a new item.'
+  no-active: '&cNo active preview or build.'
+  no-place: '&cCannot build here. Check for obstacles, nearby chests, protected areas and unloaded chunks.'
+  build-cancel: '&cPlacement cancelled.'
+  place: '&eConstruction started.'
+
+  # Construction
+  start-failed: '&cCould not start the build.'
+  build-stopped: '&eBuild stopped. Placed blocks and unused materials are yours to keep.'
+  build-expired: '&cBuild expired.'
+  building-completed: '&aBuilding completed!'
+  pause-error: '&cBuild paused. Check the server log.'
+  pause-permission: '&cBuild paused. Return to the chest and check build permissions.'
+  pause-obstacle: '&cBuild paused. Check for obstacles, unloaded chunks or protected land near %x, %y, %z.'
+  pause-materials: '&eBuild paused. Put %n %m in the build chest.'
+  interact-chest: '&cOnly the owner can use this build chest.'
+  break-chest-owner: '&cOnly the owner can break this build chest.'
+
+  # Refunds
+  break-chest: '&eBuild rolled back. Chest and materials returned.'
+  build-suspended: '&cThis build is suspended. Ask an administrator to restore its saved plan.'
+  rollback-failed: '&cRollback failed. Ask an administrator to check the server log.'
+  rollback-chest: '&cCannot refund a missing, replaced or protected build chest.'
+  rollback-blocked: '&cRollback blocked. Check changed blocks, inventories, loaded chunks and claims.'
+  rollback-changed: '&cRestore the original schematic before requesting a refund.'
+  rollback-save: '&cCannot save rollback. The chest is intact. Try again later.'
+
+  # Shops
+  invalid-sign: '&cInvalid shop sign or missing permission.'
+  valid-sign: '&aShop sign created!'
+  shop-unavailable: '&cThe shop is unavailable.'
+  inventory-full: '&cMake room in your inventory before buying a build chest.'
+  buy: '&bBuild chest purchased.'
+  afford: '&cYou cannot afford this build chest.'
+
+# These labels never include the chat prefix. Reissue items to update their text.
+items:
+  label: '&e%s schematic'
+  material: '&6%n %m'
+
+directions:
+  NORTH: 'NORTH'
+  EAST: 'EAST'
+  SOUTH: 'SOUTH'
+  WEST: 'WEST'
+
+# Optional display names, for example: OAK_PLANKS: 'Oak Planks'
+materials: {}

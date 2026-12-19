@@ -1,5 +1,6 @@
 package creeoer.plugins.in_blocks.main;
 
+import creeoer.plugins.in_blocks.objects.Lang;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -50,7 +51,7 @@ public final class BuildSchematic {
     }
 
     BuildSchematic(String name, Facing author, int width, int depth, List<Cell> cells, Clipboard region) {
-        if (cells.isEmpty()) throw new IllegalArgumentException("Empty schematic.");
+        if (cells.isEmpty()) throw Lang.EMPTY_SCHEMATIC.problem();
         this.region = region;
         sizeX = width;
         sizeZ = depth;
@@ -99,7 +100,7 @@ public final class BuildSchematic {
             int count = survival ? costCount(data) : 0;
             Material cost = count == 0 ? null : data.getPlacementMaterial();
             if (count > 0 && (cost == null || !cost.isItem() || cost.isAir())) {
-                throw new IllegalArgumentException("No survival item for " + data.getMaterial());
+                throw Lang.NO_SURVIVAL_ITEM.problem(data.getMaterial());
             }
             result.add(new Step(pos.x(), cell.y, pos.z(), data, cost, count));
         }
@@ -129,11 +130,11 @@ public final class BuildSchematic {
             if (second == null || first.data.getMaterial() != second.data.getMaterial()
                     || (first.data instanceof Bed bed && (!(second.data instanceof Bed head)
                         || bed.getFacing() != head.getFacing()))) {
-                throw new IllegalArgumentException("Missing or mismatched half of " + first.data.getMaterial());
+                throw Lang.MISMATCHED_HALF.problem(first.data.getMaterial());
             }
             ordered.add(second);
         }
-        if (!halves.isEmpty()) throw new IllegalArgumentException("Schematic contains an unpaired upper block or bed head.");
+        if (!halves.isEmpty()) throw Lang.UNPAIRED_HALF.problem();
         return List.copyOf(ordered);
     }
 

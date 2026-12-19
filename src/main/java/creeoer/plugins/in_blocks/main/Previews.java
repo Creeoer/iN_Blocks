@@ -41,23 +41,25 @@ final class Previews implements Listener {
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (!p.isOnline() || p.getWorld() != anchor.getWorld()) return;
             if (active.containsKey(p.getUniqueId()) || plugin.builds.has(p)) {
-                p.sendMessage("Finish or cancel your existing preview or build first.");
+                Lang.PREVIEW_ERROR.send(p);
                 return;
             }
             if (!plugin.permitted(p, name)) {
-                p.sendMessage(Lang.NO_PERM.toString());
+                Lang.NO_PERM.send(p);
                 return;
             }
             try {
                 var schematic = plugin.schematics.load(name);
                 if (!plugin.schematics.matches(p.getInventory().getItem(hand), schematic)) {
-                    p.sendMessage("Hold the original chest. Changed or unversioned schematics require a new item.");
+                    Lang.WRONG_CHEST.send(p);
                     return;
                 }
                 show(p, schematic, anchor, hand, facing);
+            } catch (Lang.Problem e) {
+                e.send(p);
             } catch (IOException | RuntimeException e) {
                 plugin.getLogger().log(Level.WARNING, "Cannot preview " + name, e);
-                p.sendMessage("Cannot preview " + name + ". " + e.getMessage());
+                Lang.PREVIEW_FAILED.send(p, name);
             }
         });
     }
@@ -79,7 +81,7 @@ final class Previews implements Listener {
         boolean survival = plugin.survival();
         var steps = schematic.plan(facing, survival);
         if (!clear(p, anchor, steps)) {
-            p.sendMessage(Lang.BAD_PLACE.toString());
+            Lang.BAD_PLACE.send(p);
             return;
         }
         // Only replace the active preview after the candidate has passed every check.
@@ -87,11 +89,11 @@ final class Previews implements Listener {
         int seconds = Math.clamp(plugin.getConfig().getInt("Options.preview-time", 10), 1, 300);
         var timer = plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
             close(p);
-            p.sendMessage("Preview expired.");
+            Lang.EXPIRED.send(p);
         }, seconds * 20L);
         active.put(p.getUniqueId(), new Preview(p, schematic, anchor, hand, facing, steps, survival, timer));
         for (var step : steps) p.sendBlockChange(step.at(anchor), step.data());
-        p.sendMessage(Lang.PREVIEW.toString().replace("%n", Integer.toString(seconds)) + " (" + facing + ")");
+        Lang.PREVIEW.send(p, seconds, facing);
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
@@ -110,12 +112,16 @@ final class Previews implements Listener {
         Preview preview = reply.equals("rotate") ? active.get(p.getUniqueId()) : close(p);
         if (preview == null) return false;
         if (reply.equals("rotate")) {
-            show(p, preview.schematic, preview.anchor, preview.hand, preview.facing.turn(1));
+            try {
+                show(p, preview.schematic, preview.anchor, preview.hand, preview.facing.turn(1));
+            } catch (Lang.Problem e) {
+                e.send(p);
+            }
         } else if (reply.equals("yes")) {
             var anchor = preview.anchor;
             String name = preview.schematic.getName();
             if (plugin.builds.has(p) || !plugin.permitted(p, name) || !clear(p, anchor, preview.steps)) {
-                p.sendMessage(Lang.BAD_PLACE.toString());
+                Lang.BAD_PLACE.send(p);
                 return true;
             }
             var event = new iNPlaceEvent(name, p, anchor.clone(), anchor.getBlock(), preview.schematic);
@@ -123,16 +129,16 @@ final class Previews implements Listener {
             var held = p.getInventory().getItem(preview.hand);
             if (event.isCancelled() || !plugin.schematics.matches(held, preview.schematic) || held.getAmount() < 1
                     || !plugin.regions.allows(p, anchor, Material.CHEST) || !anchor.getBlock().getType().isAir()) {
-                p.sendMessage(Lang.BAD_PLACE.toString());
+                Lang.BAD_PLACE.send(p);
                 return true;
             }
             if (plugin.builds.start(p, name, anchor, preview.facing, preview.steps, preview.survival)) {
                 held.setAmount(held.getAmount() - 1);
                 p.getInventory().setItem(preview.hand, held.getAmount() == 0 ? null : held);
-                p.sendMessage(Lang.SUCCESS_PLACE.toString());
+                Lang.SUCCESS_PLACE.send(p);
             }
         } else {
-            p.sendMessage(Lang.CANCEL.toString());
+            Lang.CANCEL.send(p);
         }
         return true;
     }

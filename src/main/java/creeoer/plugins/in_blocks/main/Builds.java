@@ -57,8 +57,9 @@ final class Builds implements Listener {
             this.next = next;
         }
 
-        void pause(Player p, String reason) {
-            if (!reason.equals(waitReason)) p.sendMessage("Build paused. " + reason);
+        void pause(Player p, Lang message, Object... args) {
+            String reason = message.format(args);
+            if (!reason.isEmpty() && !reason.equals(waitReason)) p.sendMessage(reason);
             waitReason = reason;
         }
     }
@@ -156,7 +157,7 @@ final class Builds implements Listener {
         if (!chest.update(false, false) || !save()) {
             jobs.remove(p.getUniqueId());
             block.setType(job.originalAir.getOrDefault(-1, Material.AIR), false);
-            p.sendMessage("Could not start build.");
+            Lang.START_FAILED.send(p);
             return false;
         }
         return true;
@@ -176,7 +177,7 @@ final class Builds implements Listener {
         if (jobs.remove(p.getUniqueId()) == null) return false;
         dirty = true;
         save();
-        p.sendMessage("Build stopped. Placed blocks and unused materials are yours to keep.");
+        Lang.STOPPED.send(p);
         return true;
     }
 
@@ -192,7 +193,7 @@ final class Builds implements Listener {
             Player player = plugin.getServer().getPlayer(entry.getKey());
             if (lifetime > 0 && System.currentTimeMillis() - job.started >= lifetime) {
                 jobs.remove(entry.getKey());
-                if (player != null) player.sendMessage("Build expired.");
+                if (player != null) Lang.BUILD_EXPIRED.send(player);
                 dirty = true;
                 save();
                 continue;
@@ -207,7 +208,7 @@ final class Builds implements Listener {
                 advance(player, job, Math.max(1, budget));
             } catch (RuntimeException | LinkageError e) {
                 if (job.waitReason == null) plugin.getLogger().log(Level.SEVERE, "Build failed for " + job.name, e);
-                job.pause(player, "Check the server log.");
+                job.pause(player, Lang.PAUSE_ERROR);
             }
         }
     }
@@ -219,7 +220,7 @@ final class Builds implements Listener {
 
     private void advance(Player p, Job job, int budget) {
         if (!plugin.permitted(p, job.name) || !plugin.regions.allows(p, job.anchor, Material.CHEST)) {
-            job.pause(p, "Return to the chest and check build permissions.");
+            job.pause(p, Lang.PAUSE_PERMISSION);
             return;
         }
         if (!(job.anchor.getBlock().getState() instanceof Chest chest)
@@ -236,14 +237,13 @@ final class Builds implements Listener {
                 var part = job.steps.get(j);
                 Location at = part.at(job.anchor);
                 if (!clearance.allows(at, part.data().getMaterial()) || !at.getBlock().getType().isAir()) {
-                    job.pause(p, "Check for obstacles, unloaded chunks or protected land near "
-                        + at.getBlockX() + ", " + at.getBlockY() + ", " + at.getBlockZ() + ".");
+                    job.pause(p, Lang.PAUSE_OBSTACLE, at.getBlockX(), at.getBlockY(), at.getBlockZ());
                     return;
                 }
             }
             ItemStack cost = step.count() == 0 ? null : new ItemStack(step.cost(), step.count());
             if (cost != null && !supplies.containsAtLeast(cost, step.count())) {
-                job.pause(p, "Put " + step.count() + " " + step.cost() + " in the build chest.");
+                job.pause(p, Lang.PAUSE_MATERIALS, step.count(), step.cost());
                 return;
             }
             int written = job.next;
@@ -269,7 +269,7 @@ final class Builds implements Listener {
             if (job.next == job.steps.size()) {
                 jobs.remove(p.getUniqueId());
                 save();
-                p.sendMessage(Lang.COMPLETE.toString());
+                Lang.COMPLETE.send(p);
                 return;
             }
         }
@@ -299,7 +299,7 @@ final class Builds implements Listener {
         UUID id = owner(event.getInventory().getLocation());
         if (id != null && !id.equals(event.getPlayer().getUniqueId())) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage(Lang.INTERACT_CHEST.toString());
+            Lang.INTERACT_CHEST.send(event.getPlayer());
         }
     }
 
@@ -328,19 +328,19 @@ final class Builds implements Listener {
         event.setCancelled(true);
         Player player = event.getPlayer();
         if (!id.equals(player.getUniqueId())) {
-            player.sendMessage(Lang.BREAK_CHEST_OWNER.toString());
+            Lang.BREAK_CHEST_OWNER.send(player);
             return;
         }
         Job job = jobs.get(id);
         if (job == null) {
-            player.sendMessage("This build is suspended. Ask an administrator to restore its saved plan.");
+            Lang.SUSPENDED.send(player);
             return;
         }
         try {
             rollback(player, job);
         } catch (IOException | RuntimeException e) {
             plugin.getLogger().log(Level.SEVERE, "Could not roll back " + job.name, e);
-            player.sendMessage("Rollback failed. Ask an administrator to check the server log.");
+            Lang.ROLLBACK_FAILED.send(player);
         }
     }
 
@@ -349,7 +349,7 @@ final class Builds implements Listener {
         if (!protection.canPlace(player, job.anchor, Material.CHEST)
                 || !(job.anchor.getBlock().getState() instanceof Chest chest)
                 || !job.token.equals(chest.getPersistentDataContainer().get(marker, PersistentDataType.STRING))) {
-            player.sendMessage("Cannot refund a missing, replaced or protected build chest.");
+            Lang.ROLLBACK_CHEST.send(player);
             return;
         }
 
@@ -362,7 +362,7 @@ final class Builds implements Listener {
             if (!protection.canPlace(player, at, step.data().getMaterial())
                     || !at.getBlock().getBlockData().getAsString().equals(step.data().getAsString())
                     || (at.getBlock().getState() instanceof InventoryHolder holder && !holder.getInventory().isEmpty())) {
-                player.sendMessage("Rollback blocked. Check changed blocks, inventories, loaded chunks and claims.");
+                Lang.ROLLBACK_BLOCKED.send(player);
                 return;
             }
             if (job.survival && step.count() > 0) spent.merge(step.cost(), step.count(), Integer::sum);
@@ -370,7 +370,7 @@ final class Builds implements Listener {
 
         var source = plugin.schematics.load(job.name);
         if (!job.planHash.equals(fingerprint(source.plan(job.facing, job.survival)))) {
-            player.sendMessage("Restore the original schematic before requesting a refund.");
+            Lang.ROLLBACK_CHANGED.send(player);
             return;
         }
         var returns = new ArrayList<ItemStack>();
@@ -393,7 +393,7 @@ final class Builds implements Listener {
         dirty = true;
         if (!save()) {
             jobs.put(id, job);
-            player.sendMessage("Cannot save rollback. The chest is intact. Try again later.");
+            Lang.ROLLBACK_SAVE.send(player);
             return;
         }
         for (int i = job.next - 1; i >= 0; i--) {
@@ -405,7 +405,7 @@ final class Builds implements Listener {
             player.getInventory().addItem(item).values().forEach(extra ->
                 player.getWorld().dropItemNaturally(player.getLocation(), extra));
         }
-        player.sendMessage(Lang.REFUND.toString());
+        Lang.REFUND.send(player);
     }
 
     @EventHandler public void quit(PlayerQuitEvent event) { if (has(event.getPlayer())) save(); }
