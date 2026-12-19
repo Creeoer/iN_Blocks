@@ -1,6 +1,65 @@
-apply plugin: 'java'
+plugins {
+    id 'java'
+}
 
-apply plugin: 'idea'
+group = 'creeoer.plugins'
+version = '2.0.0'
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+}
 
 repositories {
+    mavenCentral()
+    maven {
+        url = uri('https://hub.spigotmc.org/nexus/content/repositories/snapshots/')
+        content { includeGroup 'org.spigotmc' }
+    }
+    maven {
+        url = uri('https://maven.enginehub.org/repo/')
+        content { includeGroupByRegex 'com[.]sk89q.*'; includeGroupByRegex 'org[.]enginehub.*' }
+    }
 }
+
+configurations {
+    testImplementation.extendsFrom compileOnly
+}
+
+def minecraft = providers.gradleProperty('minecraft').getOrElse('26.3')
+def newerMinecraft = providers.gradleProperty('newerMinecraft').getOrElse('26.4.1')
+
+// Run the baseline bytecode against the newer API without recompiling the plugin.
+def newerSpigotRuntime = configurations.resolvable('newerSpigotRuntime') {
+    extendsFrom(configurations.testImplementation, configurations.testRuntimeOnly)
+    resolutionStrategy.force "org.spigotmc:spigot-api:${newerMinecraft}-R0.1-SNAPSHOT"
+}
+
+dependencies {
+    compileOnly "org.spigotmc:spigot-api:${minecraft}-R0.1-SNAPSHOT"
+    for (module in ['core', 'bukkit']) {
+        compileOnly("com.sk89q.worldedit:worldedit-${module}:7.4.6") { transitive = false }
+    }
+
+    testImplementation platform('org.junit:junit-bom:5.13.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation 'org.mockito:mockito-core:5.23.0'
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.compilerArgs.add('-Xlint:deprecation') }
+def pluginVersion = project.version
+processResources {
+    inputs.property 'version', pluginVersion
+    filesMatching('plugin.yml') { expand(version: pluginVersion) }
+}
+test { useJUnitPlatform() }
+
+def compatibilityTest = tasks.register('compatibilityTest', Test) {
+    group = 'verification'
+    description = "Run the same tests against Spigot ${newerMinecraft}."
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = files(sourceSets.test.output, sourceSets.main.output, newerSpigotRuntime)
+    useJUnitPlatform()
+    shouldRunAfter test
+}
+check { dependsOn compatibilityTest }
