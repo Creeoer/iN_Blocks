@@ -19,14 +19,31 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class BuildsTest {
-    @Test
-    void restartResumesRotatedPlanWithoutReplayingOrBypassingNewClaim(@TempDir Path dir) throws Exception {
-        var plugin = mock(iN_Blocks.class);
-        var server = mock(Server.class);
-        var world = mock(World.class);
-        var player = mock(Player.class);
-        var anchor = new Location(world, 2, 65, 3);
-        var id = UUID.randomUUID();
+    private iN_Blocks plugin;
+    private Server server;
+    private World world;
+    private Player player;
+    private Location anchor;
+    private UUID id;
+    private YamlConfiguration config;
+    private BlockData data;
+    private BuildSchematic schematic;
+    private Block base;
+    private Chest chest;
+    private Block bottom;
+    private Block top;
+    private Material air;
+    private Location second;
+    private org.mockito.MockedStatic<Bukkit> bukkit;
+
+    @org.junit.jupiter.api.BeforeEach
+    void setup(@TempDir Path dir) throws Exception {
+        plugin = mock(iN_Blocks.class);
+        server = mock(Server.class);
+        world = mock(World.class);
+        player = mock(Player.class);
+        anchor = new Location(world, 2, 65, 3);
+        id = UUID.randomUUID();
         when(plugin.getName()).thenReturn("iN_Blocks");
         when(plugin.getDataFolder()).thenReturn(dir.toFile());
         when(plugin.getServer()).thenReturn(server);
@@ -36,7 +53,7 @@ class BuildsTest {
         when(server.getPlayer(id)).thenReturn(player);
         when(world.getName()).thenReturn("test");
         when(plugin.permitted(player, "hut")).thenReturn(true);
-        var config = new YamlConfiguration();
+        config = new YamlConfiguration();
         config.set("Options.blocksPerSecond", 20);
         Lang.setFile(config);
         when(plugin.getConfig()).thenReturn(config);
@@ -45,16 +62,16 @@ class BuildsTest {
         when(plugin.regions.snapshot()).thenReturn(plugin.regions::allows);
         when(plugin.regions.allows(any(), any(), any())).thenReturn(true);
 
-        var data = mock(BlockData.class);
+        data = mock(BlockData.class);
         when(data.getAsString()).thenReturn("minecraft:stone");
         when(data.getMaterial()).thenReturn(Material.STONE);
         when(data.clone()).thenReturn(data);
-        var schematic = new BuildSchematic("hut", Facing.NORTH, 1, 1, List.of(
+        schematic = new BuildSchematic("hut", Facing.NORTH, 1, 1, List.of(
             new BuildSchematic.Cell(0, 1, 0, data), new BuildSchematic.Cell(0, 0, 0, data)));
         when(plugin.schematics.load("hut")).thenReturn(schematic);
 
-        var base = mock(Block.class);
-        var chest = mock(Chest.class);
+        base = mock(Block.class);
+        chest = mock(Chest.class);
         var container = mock(PersistentDataContainer.class);
         var token = new AtomicReference<String>();
         doAnswer(call -> {
@@ -66,39 +83,82 @@ class BuildsTest {
         when(chest.update(false, false)).thenReturn(true);
         when(base.getState()).thenReturn(chest);
         when(world.getBlockAt(anchor)).thenReturn(base);
-        var bottom = mock(Block.class);
-        var top = mock(Block.class);
-        var air = mock(Material.class);
+        bottom = mock(Block.class);
+        top = mock(Block.class);
+        air = mock(Material.class);
         when(air.isAir()).thenReturn(true);
         when(bottom.getType()).thenReturn(air);
         when(top.getType()).thenReturn(air);
-        var second = anchor.clone().add(1, 1, 0);
+        second = anchor.clone().add(1, 1, 0);
         when(world.getBlockAt(anchor.clone().add(1, 0, 0))).thenReturn(bottom);
         when(world.getBlockAt(second)).thenReturn(top);
 
-        try (var bukkit = mockStatic(Bukkit.class)) {
-            bukkit.when(() -> Bukkit.getWorld("test")).thenReturn(world);
-            var builds = new Builds(plugin);
-            assertTrue(builds.start(player, "hut", anchor, Facing.EAST, schematic.plan(Facing.EAST, false), false));
-            builds.tick();
-            verify(bottom).setBlockData(data, false);
-            assertTrue(builds.save());
+        when(plugin.getLogger()).thenReturn(mock(java.util.logging.Logger.class));
+        bukkit = mockStatic(Bukkit.class);
+        bukkit.when(() -> Bukkit.getWorld("test")).thenReturn(world);
+    }
 
-            var resumed = new Builds(plugin);
-            assertTrue(resumed.has(player));
-            when(plugin.regions.allows(player, second, Material.STONE)).thenReturn(false);
-            resumed.tick();
-            verify(top, never()).setBlockData(any(), anyBoolean());
-            when(plugin.regions.allows(player, second, Material.STONE)).thenReturn(true);
-            var nearby = second.clone().add(-5, 0, 5);
-            when(plugin.regions.allows(player, nearby, Material.STONE)).thenReturn(false);
-            for (int i = 0; i < 20; i++) resumed.tick();
-            verify(top, never()).setBlockData(any(), anyBoolean());
-            when(plugin.regions.allows(player, nearby, Material.STONE)).thenReturn(true);
-            for (int i = 0; i < 20; i++) resumed.tick();
-            verify(top).setBlockData(data, false);
-            verify(bottom, times(1)).setBlockData(data, false);
-            assertFalse(new Builds(plugin).has(player));
+    @org.junit.jupiter.api.AfterEach
+    void cleanup() {
+        if (bukkit != null) bukkit.close();
+    }
+
+    @Test
+    void restartResumesRotatedPlanWithoutReplayingOrBypassingNewClaim() throws Exception {
+        var builds = new Builds(plugin);
+        assertTrue(builds.start(player, "hut", anchor, Facing.EAST, schematic.plan(Facing.EAST, false), false));
+        builds.tick();
+        verify(bottom).setBlockData(data, false);
+        assertTrue(builds.save());
+
+        var resumed = new Builds(plugin);
+        assertTrue(resumed.has(player));
+        when(plugin.regions.allows(player, second, Material.STONE)).thenReturn(false);
+        resumed.tick();
+        verify(top, never()).setBlockData(any(), anyBoolean());
+        when(plugin.regions.allows(player, second, Material.STONE)).thenReturn(true);
+        var nearby = second.clone().add(-5, 0, 5);
+        when(plugin.regions.allows(player, nearby, Material.STONE)).thenReturn(false);
+        for (int i = 0; i < 20; i++) resumed.tick();
+        verify(top, never()).setBlockData(any(), anyBoolean());
+        when(plugin.regions.allows(player, nearby, Material.STONE)).thenReturn(true);
+        for (int i = 0; i < 20; i++) resumed.tick();
+        verify(top).setBlockData(data, false);
+        verify(bottom, times(1)).setBlockData(data, false);
+        assertFalse(new Builds(plugin).has(player));
+    }
+
+    @Test
+    void failedLastCancellationRetriesEvenWhileIdle() throws Exception {
+        var builds = new Builds(plugin);
+        assertTrue(builds.start(player, "hut", anchor, Facing.EAST, schematic.plan(Facing.EAST, false), false));
+        try (var files = mockStatic(SchematicManager.class)) {
+            files.when(() -> SchematicManager.save(any(), any())).thenThrow(new java.io.IOException("full disk"));
+            assertTrue(builds.cancel(player));
         }
+        assertTrue(new Builds(plugin).has(player));
+        for (int i = 0; i < 101; i++) builds.tick();
+        assertFalse(new Builds(plugin).has(player));
+    }
+
+    @Test
+    void oneMissingPlanIsPreservedWhileOtherPlayersCanStartAndSave() throws Exception {
+        var builds = new Builds(plugin);
+        assertTrue(builds.start(player, "hut", anchor, Facing.EAST, schematic.plan(Facing.EAST, false), false));
+        when(plugin.schematics.load("hut")).thenThrow(new java.io.IOException("missing"));
+        var resumed = new Builds(plugin);
+        assertTrue(resumed.has(player));
+        assertTrue(resumed.uses("hut"));
+        assertFalse(resumed.start(player, "other", anchor, Facing.EAST, schematic.plan(Facing.EAST, false), false));
+        var other = mock(Player.class);
+        when(other.getUniqueId()).thenReturn(UUID.randomUUID());
+        var another = anchor.clone().add(10, 0, 0);
+        when(world.getBlockAt(another)).thenReturn(base);
+        assertTrue(resumed.start(other, "other", another, Facing.EAST, schematic.plan(Facing.EAST, false), false));
+        assertTrue(resumed.cancel(other));
+        doReturn(schematic).when(plugin.schematics).load("hut");
+        var repaired = new Builds(plugin);
+        assertTrue(repaired.has(player));
+        assertTrue(repaired.cancel(player));
     }
 }

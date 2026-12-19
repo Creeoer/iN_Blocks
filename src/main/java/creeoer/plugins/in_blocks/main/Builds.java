@@ -26,6 +26,9 @@ final class Builds implements Listener {
     private final NamespacedKey marker;
     private final Path file;
     private final Map<UUID, Job> jobs = new HashMap<>();
+    // Preserve unreadable records verbatim at the configuration level. Never
+    // overwrite a suspended owner's record when saving unrelated builds.
+    private final Map<String, Object> suspended = new HashMap<>();
     private int ticks;
     private boolean dirty;
 
@@ -67,18 +70,24 @@ final class Builds implements Listener {
         try {
             yaml.load(file.toFile());
             for (String id : yaml.getKeys(false)) {
-                var data = Objects.requireNonNull(yaml.getConfigurationSection(id));
-                String name = data.getString("name");
-                var facing = Facing.valueOf(data.getString("facing"));
-                var anchor = Objects.requireNonNull(data.getLocation("anchor"));
-                boolean survival = data.getBoolean("survival");
-                var steps = plugin.schematics.load(name).plan(facing, survival);
-                int next = data.getInt("next");
-                if (next < 0 || next >= steps.size() || !fingerprint(steps).equals(data.getString("plan"))) {
-                    throw new IOException("Saved build no longer matches " + name + ". Restore its original schematic.");
+                try {
+                    var data = Objects.requireNonNull(yaml.getConfigurationSection(id));
+                    String name = data.getString("name");
+                    var facing = Facing.valueOf(data.getString("facing"));
+                    var anchor = Objects.requireNonNull(data.getLocation("anchor"));
+                    boolean survival = data.getBoolean("survival");
+                    var steps = plugin.schematics.load(name).plan(facing, survival);
+                    int next = data.getInt("next", -1);
+                    if (next < 0 || next >= steps.size() || !fingerprint(steps).equals(data.getString("plan"))) {
+                        throw new IOException("Saved build no longer matches " + name + ". Restore its original schematic.");
+                    }
+                    jobs.put(UUID.fromString(id), new Job(name, anchor, facing, survival, steps,
+                        Objects.requireNonNull(data.getString("token")), data.getLong("started"), next));
+                } catch (IOException | RuntimeException e) {
+                    suspended.put(id, yaml.get(id));
+                    plugin.getLogger().log(Level.SEVERE, "Suspended build " + id
+                        + ". Repair its data or schematic and restart to resume.", e);
                 }
-                jobs.put(UUID.fromString(id), new Job(name, anchor, facing, survival, steps,
-                    data.getString("token"), data.getLong("started"), next));
             }
         } catch (InvalidConfigurationException e) {
             throw new IOException("Invalid builds.yml", e);
@@ -98,6 +107,7 @@ final class Builds implements Listener {
     boolean save() {
         if (!dirty) return true;
         var yaml = new YamlConfiguration();
+        suspended.forEach(yaml::set);
         jobs.forEach((id, job) -> {
             var data = yaml.createSection(id.toString());
             data.set("name", job.name);
@@ -113,13 +123,14 @@ final class Builds implements Listener {
             SchematicManager.save(yaml, file);
             dirty = false;
             return true;
-        } catch (IOException e) {
-            plugin.getLogger().log(Level.SEVERE, "Cannot save builds", e);
+        } catch (IOException | RuntimeException e) {
+            plugin.getLogger().log(Level.SEVERE, "Cannot save builds. Retrying while dirty.", e);
             return false;
         }
     }
 
     boolean start(Player p, String name, Location anchor, Facing facing, List<BuildSchematic.Step> steps, boolean survival) {
+        if (has(p)) return false;
         var job = new Job(name, anchor, facing, survival, steps, UUID.randomUUID().toString(),
             System.currentTimeMillis(), 0);
         var block = anchor.getBlock();
@@ -137,8 +148,15 @@ final class Builds implements Listener {
         return true;
     }
 
-    boolean has(Player p) { return jobs.containsKey(p.getUniqueId()); }
-    boolean uses(String name) { return jobs.values().stream().anyMatch(j -> j.name.equals(name)); }
+    boolean has(Player p) {
+        return jobs.containsKey(p.getUniqueId()) || suspended.containsKey(p.getUniqueId().toString());
+    }
+
+    boolean uses(String name) {
+        return jobs.values().stream().anyMatch(j -> j.name.equals(name))
+            || suspended.values().stream().anyMatch(data -> data instanceof org.bukkit.configuration.ConfigurationSection s
+                && name.equals(s.getString("name")));
+    }
 
     boolean cancel(Player p) {
         if (jobs.remove(p.getUniqueId()) == null) return false;
@@ -149,8 +167,10 @@ final class Builds implements Listener {
     }
 
     void tick() {
-        if (jobs.isEmpty()) return;
+        if (jobs.isEmpty() && !dirty) return;
         ticks++;
+        if (ticks % 100 == 0 && dirty) save();
+        if (jobs.isEmpty()) return;
         int speed = Math.clamp(plugin.getConfig().getInt("Options.blocksPerSecond", 7), 1, 200);
         long lifetime = plugin.getConfig().getInt("Options.expiry-time", 1200) * 60000L;
         for (var entry : List.copyOf(jobs.entrySet())) {
@@ -176,7 +196,6 @@ final class Builds implements Listener {
                 job.pause(player, "Check the server log.");
             }
         }
-        if (ticks % 100 == 0) save();
     }
 
     private void advance(Player p, Job job, int budget) {
@@ -223,6 +242,16 @@ final class Builds implements Listener {
         if (at == null) return null;
         for (var entry : jobs.entrySet()) {
             if (entry.getValue().anchor.equals(at)) return entry.getKey();
+        }
+        for (var entry : suspended.entrySet()) {
+            if (entry.getValue() instanceof org.bukkit.configuration.ConfigurationSection data
+                    && at.equals(data.getLocation("anchor"))) {
+                try {
+                    return UUID.fromString(entry.getKey());
+                } catch (IllegalArgumentException ignored) {
+                    return new UUID(0, 0);
+                }
+            }
         }
         return null;
     }
