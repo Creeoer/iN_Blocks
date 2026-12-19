@@ -5,8 +5,6 @@ Options:
   # Minimum horizontal gap from land where the player cannot build.
   # Range 0 through 32. Invalid values block placement. Includes diagonals. Set to 0 to check only the actual placement.
   check-radius: 5
-  # Require these protection plugins or registered service providers even if absent.
-  required-protections: []
   # Maximum clipboard volume, including air.
   max-volume: 32768
   use-lore: false

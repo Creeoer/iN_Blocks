@@ -55,12 +55,15 @@ class ProtectionTest {
     }
 
     @Test
-    void requiredProtectionsAndLiveDenialsEvenForOperators() {
+    void noClaimPluginIsRequiredForPlacement() {
         assertTrue(regions.allows(player, at, Material.CHEST));
-        config.set("Options.required-protections", List.of("Claims"));
-        assertFalse(regions.allows(player, at, Material.CHEST));
+        assertTrue(regions.allows(player, at, Material.STONE));
+    }
+
+    @Test
+    void automaticallyChecksNewProvidersEvenForOperators() {
         register("Claims", (p, pos, type) -> true);
-        assertTrue(regions.allows(player, at, Material.CHEST));
+        assertTrue(regions.allows(player, at, Material.STONE));
         register("Border", (p, pos, type) -> type == Material.CHEST || pos.getBlockX() > -4);
         assertTrue(regions.allows(player, at, Material.CHEST));
         assertFalse(regions.allows(player, at, Material.STONE));

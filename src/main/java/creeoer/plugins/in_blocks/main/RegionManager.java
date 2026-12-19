@@ -49,18 +49,14 @@ final class RegionManager {
     BuildProtection snapshot() {
         try {
             var providers = new ArrayList<>(checks.entrySet());
-            var required = new HashSet<>(plugin.getConfig().getStringList("Options.required-protections"));
-            required.removeAll(checks.keySet());
             for (var service : plugin.getServer().getServicesManager().getRegistrations(BuildProtection.class)) {
-                String name = service.getPlugin().getName();
-                providers.add(Map.entry(name, service.getProvider()));
-                required.remove(name);
+                providers.add(Map.entry(service.getPlugin().getName(), service.getProvider()));
             }
-            if (required.isEmpty()) return (p, at, type) -> allows(p, at, type, providers);
+            return (p, at, type) -> allows(p, at, type, providers);
         } catch (RuntimeException | LinkageError e) {
             fail("BuildProtection", e);
+            return (p, at, type) -> false;
         }
-        return (p, at, type) -> false;
     }
 
     private boolean allows(Player p, Location at, Material type, List<Map.Entry<String, BuildProtection>> providers) {

@@ -45,7 +45,7 @@ The buffer extends in both horizontal axes, including diagonal corners, at each 
 
 - Direct hooks cover [FactionsUUID 4](https://github.com/FactionsU/UID), [SaberFactions](https://github.com/SaberLLC/Saber-Factions), Towny, Lands, RedProtect and PreciousStones. The Factions name also supports the older FactionsUUID adapter and MassiveCore boards. For MassiveCore, wilderness and the player's own faction are allowed, with safe zones and war zones excluded.
 - [ProtectionLib](https://github.com/oraxen/protectionlib) supplies individual adapters for WorldGuard, GriefPrevention, PlotSquared, BentoBox, Residence, HuskClaims, HuskTowns, CrashClaim and NoBuildPlus. Plot roads are checked separately. Forks or API changes can make an adapter incompatible.
-- For a protected server, set `Options.required-protections` to the actual plugin names, for example `[WorldGuard, FactionsUUID]`. Missing required hooks block previews. The default empty list permits servers with no claims plugins.
+- iN_Blocks detects supported protection plugins automatically at startup and on `/in reload`. Servers without a claims plugin can build with the standard world and spawn checks. If a protection plugin is absent at startup, its claims cannot be checked.
 - Other plugins can register `creeoer.plugins.in_blocks.main.BuildProtection` through Bukkit's ServicesManager. All registered providers must allow each block. A plugin that only listens for normal block placements will see the initial chest, with no guarantee of coverage beyond it.
 
 ```java
