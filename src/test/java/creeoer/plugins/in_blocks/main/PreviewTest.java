@@ -91,4 +91,33 @@ class PreviewTest {
         assertTrue(previews.answer(first, "cancel"));
         verify(held, never()).setAmount(anyInt());
     }
+
+    @Test
+    void blockedTurnKeepsPreviousPreviewAndTimeout() {
+        Player p = preview(10);
+        when(plugin.regions.allows(p, new Location(world, 9, 64, 1), Material.STONE)).thenReturn(false);
+        assertTrue(previews.answer(p, "rotate"));
+        verify(p, never()).sendBlockChange(new Location(world, 9, 64, 1), data);
+        assertTrue(previews.uses("tower"));
+        var timeout = org.mockito.ArgumentCaptor.forClass(Runnable.class);
+        verify(server.getScheduler()).runTaskLater(eq(plugin), timeout.capture(), anyLong());
+        timeout.getValue().run();
+        assertFalse(previews.uses("tower"));
+        assertFalse(previews.answer(p, "cancel"));
+    }
+
+    @Test
+    void quitAndWorldChangeReleaseOnlyTheirOwnSessions() {
+        Player first = preview(10);
+        Player second = preview(20);
+        var quit = mock(org.bukkit.event.player.PlayerQuitEvent.class);
+        when(quit.getPlayer()).thenReturn(first);
+        previews.quit(quit);
+        assertFalse(previews.answer(first, "cancel"));
+        assertTrue(previews.uses("tower"));
+        var changed = mock(org.bukkit.event.player.PlayerChangedWorldEvent.class);
+        when(changed.getPlayer()).thenReturn(second);
+        previews.changedWorld(changed);
+        assertFalse(previews.uses("tower"));
+    }
 }

@@ -74,6 +74,8 @@ final class Previews implements Listener {
             p.sendMessage(Lang.BAD_PLACE.toString());
             return;
         }
+        // Only replace the active preview after the candidate has passed every check.
+        close(p);
         int seconds = Math.clamp(plugin.getConfig().getInt("Options.preview-time", 10), 1, 300);
         var timer = plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
             close(p);
@@ -97,7 +99,7 @@ final class Previews implements Listener {
     }
 
     boolean answer(Player p, String reply) {
-        Preview preview = close(p);
+        Preview preview = reply.equals("rotate") ? active.get(p.getUniqueId()) : close(p);
         if (preview == null) return false;
         if (reply.equals("rotate")) {
             show(p, preview.schematic, preview.anchor, preview.hand, preview.facing.turn(1));
