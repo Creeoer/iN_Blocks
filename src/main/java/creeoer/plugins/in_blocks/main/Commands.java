@@ -16,11 +16,25 @@ final class Commands implements CommandExecutor {
 
     Commands(iN_Blocks plugin) { this.plugin = plugin; }
 
+    static int amount(String value) {
+        try {
+            int n = Integer.parseInt(value);
+            if (n >= 1 && n <= 64) return n;
+        } catch (NumberFormatException ignored) {}
+        throw new IllegalArgumentException("Amount must be 1 to 64.");
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) return false;
         String sub = args[0].toLowerCase(Locale.ROOT);
-        if (!Set.of("list", "reload", "create", "delete").contains(sub)) return false;
+        if (sender instanceof Player p && Set.of("rotate", "cancel").contains(sub)) {
+            if (!plugin.previews.answer(p, sub)) {
+                p.sendMessage("No active preview.");
+            }
+            return true;
+        }
+        if (!Set.of("list", "reload", "create", "delete", "give").contains(sub)) return false;
         if (!sender.hasPermission("in." + (sub.equals("delete") ? "remove" : sub))) {
             sender.sendMessage(Lang.NO_PERM.toString());
             return true;
@@ -43,8 +57,20 @@ final class Commands implements CommandExecutor {
                 }
                 case "delete" -> {
                     if (args.length != 2) return false;
+                    if (plugin.previews.uses(args[1])) {
+                        throw new IllegalArgumentException("That schematic is still in use.");
+                    }
                     plugin.schematics.delete(args[1]);
                     sender.sendMessage(Lang.DELETE.toString().replace("%s", args[1]));
+                }
+                case "give" -> {
+                    if (args.length < 3 || args.length > 4) return false;
+                    Player target = plugin.getServer().getPlayerExact(args[1]);
+                    if (target == null) throw new IllegalArgumentException("Player is offline.");
+                    var stack = plugin.schematics.item(args[2], args.length == 4 ? amount(args[3]) : 1);
+                    target.getInventory().addItem(stack).values().forEach(extra ->
+                        target.getWorld().dropItemNaturally(target.getLocation(), extra));
+                    sender.sendMessage("Gave " + args[2] + " to " + target.getName());
                 }
                 case "reload" -> {
                     plugin.reloadSettings();

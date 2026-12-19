@@ -2,6 +2,7 @@ package creeoer.plugins.in_blocks.main;
 
 import creeoer.plugins.in_blocks.objects.Lang;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
@@ -10,6 +11,8 @@ import java.util.logging.Level;
 
 public final class iN_Blocks extends JavaPlugin {
     SchematicManager schematics;
+    RegionManager regions;
+    Previews previews;
 
     @Override
     public void onEnable() {
@@ -17,6 +20,9 @@ public final class iN_Blocks extends JavaPlugin {
             saveDefaultConfig();
             schematics = new SchematicManager(this);
             reloadSettings();
+            previews = new Previews(this);
+            var pm = getServer().getPluginManager();
+            pm.registerEvents(previews, this);
             getCommand("in").setExecutor(new Commands(this));
         } catch (IOException | RuntimeException | LinkageError e) {
             getLogger().log(Level.SEVERE, "Initialization failed", e);
@@ -25,9 +31,21 @@ public final class iN_Blocks extends JavaPlugin {
     }
 
     void reloadSettings() {
+        if (previews != null) previews.closeAll();
         reloadConfig();
         var lang = new File(getDataFolder(), "lang.yml");
         if (!lang.exists()) saveResource("lang.yml", false);
         Lang.setFile(YamlConfiguration.loadConfiguration(lang));
+        regions = new RegionManager(this);
+    }
+
+
+    boolean permitted(Player player, String name) {
+        return !getConfig().getStringList("Options.permissions").contains(name) || player.hasPermission("in." + name);
+    }
+
+    @Override
+    public void onDisable() {
+        if (previews != null) previews.closeAll();
     }
 }

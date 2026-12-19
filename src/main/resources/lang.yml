@@ -1,6 +1,9 @@
 messages:
+  no-place: 'Cannot build here. Check for obstacles, nearby chests, protected areas and unloaded chunks.'
   no-perm: 'You do not have permission.'
   create: 'Saved %s facing %d.'
   delete: 'Deleted %s.'
   console: 'Run this command in game.'
+  preview: 'Type rotate or cancel within %n seconds.'
+  build-cancel: 'Placement cancelled.'
   empty-clipboard: 'Your WorldEdit clipboard is empty. Use //copy first.'

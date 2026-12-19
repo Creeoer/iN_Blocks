@@ -40,4 +40,17 @@ class CatalogueTest {
         assertEquals(List.of(3, 9, 2), List.of(schematic.sizeX, schematic.sizeY, schematic.sizeZ));
         assertEquals(List.of("STONE"), schematic.getBlockRequirements());
     }
+
+    @Test
+    void sourceRevisionChangesWhenSameNameIsReused() {
+        var data = mock(org.bukkit.block.data.BlockData.class);
+        var cell = new BuildSchematic.Cell(0, 0, 0, data);
+        var north = new BuildSchematic("hut", Facing.NORTH, 1, 1, List.of(cell));
+        var south = new BuildSchematic("hut", Facing.SOUTH, 1, 1, List.of(cell));
+        when(data.getAsString()).thenReturn("minecraft:stone");
+        var original = north.revision();
+        assertNotEquals(original, south.revision());
+        when(data.getAsString()).thenReturn("minecraft:sand");
+        assertNotEquals(original, north.revision());
+    }
 }

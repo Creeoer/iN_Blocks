@@ -1,3 +1,7 @@
 Options:
+  preview-time: 10
+  # Case-sensitive names requiring in.<name> before placement.
+  permissions: []
   # Maximum clipboard volume, including air.
   max-volume: 32768
+  use-lore: false
