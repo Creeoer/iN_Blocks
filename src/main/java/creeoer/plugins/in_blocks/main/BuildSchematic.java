@@ -1,24 +1,44 @@
 package creeoer.plugins.in_blocks.main;
 
+import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import org.bukkit.block.data.BlockData;
 
 import java.util.*;
 
 public final class BuildSchematic {
     record Cell(int x, int y, int z, BlockData data) {}
+    public final int sizeX, sizeY, sizeZ;
+    private final Clipboard region;
     private final String name;
     private final Facing author;
     private final int width, depth;
     private final List<Cell> cells;
 
     BuildSchematic(String name, Facing author, int width, int depth, List<Cell> cells) {
+        this(name, author, width, depth, cells, null);
+    }
+
+    BuildSchematic(String name, Facing author, int width, int depth, List<Cell> cells, Clipboard region) {
         if (cells.isEmpty()) throw new IllegalArgumentException("Empty schematic.");
+        this.region = region;
+        sizeX = width;
+        sizeZ = depth;
+        sizeY = region == null ? cells.stream().mapToInt(Cell::y).max().orElseThrow() + 1
+            : region.getDimensions().y();
         this.name = name;
         this.author = author;
         this.width = width;
         this.depth = depth;
         this.cells = cells.stream().sorted(Comparator.comparingInt(Cell::y)
             .thenComparingInt(Cell::x).thenComparingInt(Cell::z)).toList();
+    }
+
+    /** WorldEdit 7 source clipboard. Changes to it do not change the placement plan. */
+    public Clipboard getRegion() { return region; }
+
+    /** Legacy list of non-air block types, including repeated entries. */
+    public List<String> getBlockRequirements() {
+        return cells.stream().map(c -> c.data.getMaterial().name()).sorted().toList();
     }
 
     public String getName() { return name; }

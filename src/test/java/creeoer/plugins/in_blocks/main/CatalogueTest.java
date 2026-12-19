@@ -26,4 +26,18 @@ class CatalogueTest {
         assertEquals(List.of(), manager.names());
         assertFalse(Files.readString(index).contains("EAST"));
     }
+
+    @Test
+    void eventAccessorsPreserveSourceDimensionsIncludingAir() {
+        var clipboard = mock(com.sk89q.worldedit.extent.clipboard.Clipboard.class);
+        var size = com.sk89q.worldedit.math.BlockVector3.at(3, 9, 2);
+        when(clipboard.getDimensions()).thenReturn(size);
+        var data = mock(org.bukkit.block.data.BlockData.class);
+        when(data.getMaterial()).thenReturn(org.bukkit.Material.STONE);
+        var cell = new BuildSchematic.Cell(0, 0, 0, data);
+        var schematic = new BuildSchematic("hut", Facing.WEST, 3, 2, List.of(cell), clipboard);
+        assertSame(clipboard, schematic.getRegion());
+        assertEquals(List.of(3, 9, 2), List.of(schematic.sizeX, schematic.sizeY, schematic.sizeZ));
+        assertEquals(List.of("STONE"), schematic.getBlockRequirements());
+    }
 }

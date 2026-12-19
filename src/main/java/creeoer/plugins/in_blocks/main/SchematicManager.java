@@ -100,7 +100,7 @@ final class SchematicManager {
                 var local = point.subtract(min);
                 cells.add(new BuildSchematic.Cell(local.x(), local.y(), local.z(), BukkitAdapter.adapt(state)));
             }
-            return new BuildSchematic(name, facing, size.x(), size.z(), cells);
+            return new BuildSchematic(name, facing, size.x(), size.z(), cells, clipboard);
         }
     }
 
