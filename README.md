@@ -27,7 +27,7 @@ Each player can have one build. Leaving pauses construction. Rejoining the same 
 
 Build chests are tied to the source layout. Reissue earlier unversioned items and items for changed builds with /in give.
 
-## Permissions
+## Permissions and shops
 
 | Command or action | Permission |
 | --- | --- |
@@ -36,9 +36,10 @@ Build chests are tied to the source layout. Reissue earlier unversioned items an
 | `/in list` | `in.list` |
 | `/in delete <name>` | `in.remove` |
 | `/in reload` | `in.reload` |
+| Create or buy from a sign | `in.sign.define` or `in.sign.use` |
 | Place a name listed in `Options.permissions` | `in.<name>` |
 
-These permissions default to operators.
+These permissions default to operators. Only trusted staff should have create, give, remove or sign definition permissions. For shops, install Vault and an economy provider, enable `Options.economy-enabled`, and put `[iN_Blocks]`, a nonnegative integer price and the schematic name on the first three lines of the front of a sign.
 
 ## Claims and protection
 
@@ -67,7 +68,7 @@ Reissue old build items with `/in give`. Names and lore alone no longer authoriz
 
 ## Build and test
 
-Install a JDK 25 discoverable by Gradle. Run `.\gradlew.bat clean build` on Windows or `./gradlew clean build` on Linux and macOS. Output is `build/libs/iN_Blocks-2.0.0.jar`. The Gradle 9.9.4 wrapper verifies the distribution checksum. Spigot and the WorldEdit 7.4.6 API are compile-only. The JAR bundles ProtectionLib 1.8.1.
+Install a JDK 25 discoverable by Gradle. Run `.\gradlew.bat clean build` on Windows or `./gradlew clean build` on Linux and macOS. Output is `build/libs/iN_Blocks-2.0.0.jar`. The Gradle 9.9.4 wrapper verifies the distribution checksum. Spigot, WorldEdit 7.4.6 API and VaultAPI are compile-only. The JAR bundles ProtectionLib 1.8.1.
 
 The default build compiles once against Spigot 26.3, then runs the same tests against 26.3 (`test`) and 26.4.1 (`compatibilityTest`). Both tasks use the WorldEdit 7.4.6 API. To check a later Spigot API without changing the release target, run `.\gradlew.bat compatibilityTest "-PnewerMinecraft=26.4.1"` with the desired version.
 

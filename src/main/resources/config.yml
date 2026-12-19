@@ -9,8 +9,11 @@ Options:
   max-volume: 32768
   # Per player, 1 through 200.
   blocksPerSecond: 7
+  sign-name: '§b[§eiN_Blocks§b]'
   use-lore: false
   survival-mode: true
   sound: false
+  # Requires Vault and an economy provider.
+  economy-enabled: false
   # Minutes from initial confirmation, zero disables expiration.
   expiry-time: 1200

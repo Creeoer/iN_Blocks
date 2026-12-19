@@ -26,6 +26,7 @@ public final class iN_Blocks extends JavaPlugin {
             var pm = getServer().getPluginManager();
             pm.registerEvents(builds, this);
             pm.registerEvents(previews, this);
+            if (pm.isPluginEnabled("Vault")) pm.registerEvents(new Shop(this), this);
             getCommand("in").setExecutor(new Commands(this));
             getServer().getScheduler().runTaskTimer(this, builds::tick, 1L, 1L);
         } catch (IOException | RuntimeException | LinkageError e) {
@@ -41,6 +42,9 @@ public final class iN_Blocks extends JavaPlugin {
         if (!lang.exists()) saveResource("lang.yml", false);
         Lang.setFile(YamlConfiguration.loadConfiguration(lang));
         regions = new RegionManager(this);
+        if (getConfig().getBoolean("Options.economy-enabled") && !getServer().getPluginManager().isPluginEnabled("Vault")) {
+            getLogger().warning("Shop signs disabled because Vault is missing.");
+        }
     }
 
     boolean survival() { return getConfig().getBoolean("Options.survival-mode", true); }

@@ -42,6 +42,7 @@ class BuildsTest {
         when(plugin.getConfig()).thenReturn(config);
         plugin.schematics = mock(SchematicManager.class);
         plugin.regions = mock(RegionManager.class);
+        when(plugin.regions.snapshot()).thenReturn(plugin.regions::allows);
         when(plugin.regions.allows(any(), any(), any())).thenReturn(true);
 
         var data = mock(BlockData.class);

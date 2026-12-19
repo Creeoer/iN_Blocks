@@ -4,7 +4,7 @@ api-version: '26.3'
 main: creeoer.plugins.in_blocks.main.iN_Blocks
 author: Creeoer
 depend: [WorldEdit]
-softdepend: [WorldGuard, FactionsUUID, Factions, SaberFactions, Towny, GriefPrevention, Lands, PlotSquared, RedProtect, PreciousStones, Residence, HuskClaims, HuskTowns, CrashClaim, BentoBox, NoBuildPlus]
+softdepend: [Vault, WorldGuard, FactionsUUID, Factions, SaberFactions, Towny, GriefPrevention, Lands, PlotSquared, RedProtect, PreciousStones, Residence, HuskClaims, HuskTowns, CrashClaim, BentoBox, NoBuildPlus]
 
 commands:
   in:
@@ -21,4 +21,8 @@ permissions:
   in.list:
     default: op
   in.reload:
+    default: op
+  in.sign.define:
+    default: op
+  in.sign.use:
     default: op
