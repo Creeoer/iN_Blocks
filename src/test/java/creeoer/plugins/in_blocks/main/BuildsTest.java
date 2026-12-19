@@ -8,6 +8,8 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.type.Bed;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.persistence.*;
@@ -85,12 +87,16 @@ class BuildsTest {
         when(chest.getPersistentDataContainer()).thenReturn(container);
         when(chest.update(false, false)).thenReturn(true);
         when(base.getState()).thenReturn(chest);
+        when(base.getLocation()).thenReturn(anchor);
+
         when(world.getBlockAt(anchor)).thenReturn(base);
         bottom = mock(Block.class);
         top = mock(Block.class);
         air = mock(Material.class);
         when(air.isAir()).thenReturn(true);
+        when(base.getType()).thenReturn(air);
         when(bottom.getType()).thenReturn(air);
+        when(bottom.getBlockData()).thenReturn(data);
         when(top.getType()).thenReturn(air);
         second = anchor.clone().add(1, 1, 0);
         when(world.getBlockAt(anchor.clone().add(1, 0, 0))).thenReturn(bottom);
@@ -231,5 +237,108 @@ class BuildsTest {
             verify(supplies, times(2)).removeItem(any(ItemStack[].class));
             assertFalse(builds.has(player));
         }
+    }
+
+    private BlockBreakEvent breaking(Player actor) {
+        var event = mock(BlockBreakEvent.class);
+        when(event.getPlayer()).thenReturn(actor);
+        when(event.getBlock()).thenReturn(base);
+        return event;
+    }
+
+    @Test
+    void ownerBreakAfterRestartRestoresAirAndReturnsOnlySpentAndUnusedItemsOnce() throws Exception {
+        var inventory = mock(PlayerInventory.class);
+        when(player.getInventory()).thenReturn(inventory);
+        var supplies = mock(Inventory.class);
+        when(chest.getBlockInventory()).thenReturn(supplies);
+        var token = mock(ItemStack.class);
+        var unused = mock(ItemStack.class);
+        when(unused.clone()).thenReturn(unused);
+        when(supplies.getContents()).thenReturn(new ItemStack[]{null, unused});
+        when(supplies.containsAtLeast(any(), eq(1))).thenReturn(true);
+        when(plugin.schematics.item(schematic, 1, true)).thenReturn(token);
+        var cost = mock(Material.class);
+        when(cost.name()).thenReturn("STONE");
+        when(cost.isItem()).thenReturn(true);
+        when(cost.getMaxStackSize()).thenReturn(64);
+        when(data.getPlacementMaterial()).thenReturn(cost);
+        var builds = new Builds(plugin);
+        assertTrue(builds.start(player, "hut", anchor, Facing.EAST, schematic.plan(Facing.EAST, true), true));
+        try (var items = mockConstruction(ItemStack.class)) {
+            builds.tick();
+            verify(bottom).setBlockData(data, false);
+            assertTrue(builds.save());
+            var resumed = new Builds(plugin);
+            var event = breaking(player);
+            resumed.protect(event);
+            verify(event).setCancelled(true);
+            verify(bottom).setType(Material.AIR, false);
+            verify(top, never()).setType(any(), anyBoolean());
+            verify(base).setType(Material.AIR, false);
+            verify(supplies).clear();
+            verify(inventory).addItem(token);
+            verify(inventory).addItem(unused);
+            assertEquals(2, items.constructed().size());
+            verify(inventory).addItem(items.constructed().getLast());
+            resumed.protect(breaking(player));
+            verify(inventory, times(3)).addItem(any(ItemStack[].class));
+            assertFalse(new Builds(plugin).has(player));
+        }
+    }
+
+    @Test
+    void changedBlockClaimOrOtherPlayerCannotTriggerRefund() throws Exception {
+        var builds = new Builds(plugin);
+        assertTrue(builds.start(player, "hut", anchor, Facing.EAST, schematic.plan(Facing.EAST, false), false));
+        builds.tick();
+        var other = mock(Player.class);
+        when(other.getUniqueId()).thenReturn(UUID.randomUUID());
+        var denied = breaking(other);
+        builds.protect(denied);
+        verify(denied).setCancelled(true);
+        var blocked = breaking(player);
+        when(blocked.isCancelled()).thenReturn(true);
+        builds.protect(blocked);
+        var first = anchor.clone().add(1, 0, 0);
+        when(plugin.regions.allows(player, first, Material.STONE)).thenReturn(false);
+        builds.protect(breaking(player));
+        when(plugin.regions.allows(player, first, Material.STONE)).thenReturn(true);
+        var changed = mock(BlockData.class);
+        when(changed.getAsString()).thenReturn("minecraft:diamond_block");
+        when(bottom.getBlockData()).thenReturn(changed);
+        builds.protect(breaking(player));
+        verify(base, never()).setType(Material.AIR, false);
+        verify(bottom, never()).setType(any(), anyBoolean());
+        verify(player, never()).getInventory();
+        assertTrue(builds.has(player));
+    }
+
+    @Test
+    void failedRollbackSaveKeepsTheChestAndAllowsRetryWithoutDuplicatingItems() throws Exception {
+        var supplies = mock(Inventory.class);
+        when(supplies.getContents()).thenReturn(new ItemStack[0]);
+        when(chest.getBlockInventory()).thenReturn(supplies);
+        var token = mock(ItemStack.class);
+        when(plugin.schematics.item(schematic, 1, false)).thenReturn(token);
+        var inventory = mock(PlayerInventory.class);
+        when(player.getInventory()).thenReturn(inventory);
+        var dropped = new HashMap<Integer, ItemStack>();
+        dropped.put(0, token);
+        when(inventory.addItem(token)).thenReturn(dropped);
+        when(player.getLocation()).thenReturn(anchor);
+        var builds = new Builds(plugin);
+        assertTrue(builds.start(player, "hut", anchor, Facing.EAST, schematic.plan(Facing.EAST, false), false));
+        try (var files = mockStatic(SchematicManager.class)) {
+            files.when(() -> SchematicManager.save(any(), any())).thenThrow(new java.io.IOException("full disk"));
+            builds.protect(breaking(player));
+        }
+        assertTrue(builds.has(player));
+        verify(base, never()).setType(Material.AIR, false);
+        verifyNoInteractions(inventory);
+        builds.protect(breaking(player));
+        verify(world).dropItemNaturally(anchor, token);
+        verify(base).setType(Material.AIR, false);
+        assertFalse(builds.has(player));
     }
 }

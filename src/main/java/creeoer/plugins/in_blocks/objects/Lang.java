@@ -16,6 +16,7 @@ public enum Lang {
     CONSOLE("console", "Run this command in game."),
     PREVIEW("preview", "Type yes, rotate or cancel within %n seconds."),
     CANCEL("build-cancel", "Placement cancelled."),
+    REFUND("break-chest", "Build rolled back. Chest and materials returned."),
     BREAK_CHEST_OWNER("break-chest-owner", "Only the owner can break this build chest."),
     INTERACT_CHEST("interact-chest", "Only the owner can use this build chest."),
     EMPTY_CLIPBOARD("empty-clipboard", "Your WorldEdit clipboard is empty.");

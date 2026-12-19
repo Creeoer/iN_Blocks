@@ -189,7 +189,11 @@ final class SchematicManager {
     }
 
     ItemStack item(String name, int amount) throws IOException {
-        var schematic = load(name);
+        return item(load(name), amount, plugin.survival());
+    }
+
+    ItemStack item(BuildSchematic schematic, int amount, boolean survival) {
+        String name = schematic.getName();
         var stack = new ItemStack(Material.CHEST, amount);
         var meta = stack.getItemMeta();
         meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, name);
@@ -198,7 +202,7 @@ final class SchematicManager {
         List<String> lore = new ArrayList<>();
         if (plugin.getConfig().getBoolean("Options.use-lore")) lore.add(label);
         else meta.setDisplayName(label);
-        if (plugin.survival()) schematic.requirements().forEach((m, n) -> lore.add("§6" + n + " " + m));
+        if (survival) schematic.requirements().forEach((m, n) -> lore.add("§6" + n + " " + m));
         meta.setLore(lore);
         stack.setItemMeta(meta);
         return stack;

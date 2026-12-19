@@ -13,6 +13,7 @@ import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 
@@ -39,6 +40,7 @@ final class Builds implements Listener {
         final boolean survival;
         final long started;
         final List<BuildSchematic.Step> steps;
+        final Map<Integer, Material> originalAir = new HashMap<>();
         int next, credit;
         String waitReason;
 
@@ -82,8 +84,17 @@ final class Builds implements Listener {
                             || !fingerprint(steps).equals(data.getString("plan"))) {
                         throw new IOException("Saved build no longer matches " + name + ". Restore its original schematic.");
                     }
-                    jobs.put(UUID.fromString(id), new Job(name, anchor, facing, survival, steps,
-                        Objects.requireNonNull(data.getString("token")), data.getLong("started"), next));
+                    var job = new Job(name, anchor, facing, survival, steps,
+                        Objects.requireNonNull(data.getString("token")), data.getLong("started"), next);
+                    var air = data.getConfigurationSection("air");
+                    if (air != null) {
+                        for (String key : air.getKeys(false)) {
+                            var type = Material.valueOf(air.getString(key));
+                            if (!type.isAir()) throw new IOException("Invalid rollback material.");
+                            job.originalAir.put(Integer.valueOf(key), type);
+                        }
+                    }
+                    jobs.put(UUID.fromString(id), job);
                 } catch (IOException | RuntimeException e) {
                     suspended.put(id, yaml.get(id));
                     plugin.getLogger().log(Level.SEVERE, "Suspended build " + id
@@ -119,6 +130,7 @@ final class Builds implements Listener {
             data.set("started", job.started);
             data.set("next", job.next);
             data.set("plan", job.planHash);
+            job.originalAir.forEach((index, type) -> data.set("air." + index, type.name()));
         });
         try {
             SchematicManager.save(yaml, file);
@@ -135,6 +147,7 @@ final class Builds implements Listener {
         var job = new Job(name, anchor, facing, survival, steps, UUID.randomUUID().toString(),
             System.currentTimeMillis(), 0);
         var block = anchor.getBlock();
+        rememberAir(job, -1, block.getType());
         block.setType(Material.CHEST, false);
         var chest = (Chest) block.getState();
         chest.getPersistentDataContainer().set(marker, PersistentDataType.STRING, job.token);
@@ -142,7 +155,7 @@ final class Builds implements Listener {
         dirty = true;
         if (!chest.update(false, false) || !save()) {
             jobs.remove(p.getUniqueId());
-            block.setType(Material.AIR, false);
+            block.setType(job.originalAir.getOrDefault(-1, Material.AIR), false);
             p.sendMessage("Could not start build.");
             return false;
         }
@@ -199,6 +212,11 @@ final class Builds implements Listener {
         }
     }
 
+    private static void rememberAir(Job job, int index, Material type) {
+        if (type == Material.CAVE_AIR || type == Material.VOID_AIR) job.originalAir.put(index, type);
+        else job.originalAir.remove(index);
+    }
+
     private void advance(Player p, Job job, int budget) {
         if (!plugin.permitted(p, job.name) || !plugin.regions.allows(p, job.anchor, Material.CHEST)) {
             job.pause(p, "Return to the chest and check build permissions.");
@@ -232,13 +250,16 @@ final class Builds implements Listener {
             try {
                 for (; written < end; written++) {
                     var part = job.steps.get(written);
-                    part.at(job.anchor).getBlock().setBlockData(part.data(), false);
+                    var target = part.at(job.anchor).getBlock();
+                    rememberAir(job, written, target.getType());
+                    target.setBlockData(part.data(), false);
                 }
                 if (cost != null) supplies.removeItem(cost);
             } catch (RuntimeException | LinkageError failure) {
                 // Every target was air immediately before this synchronous batch.
                 while (written > job.next) {
-                    job.steps.get(--written).at(job.anchor).getBlock().setType(Material.AIR, false);
+                    job.steps.get(--written).at(job.anchor).getBlock()
+                        .setType(job.originalAir.getOrDefault(written, Material.AIR), false);
                 }
                 throw failure;
             }
@@ -299,16 +320,92 @@ final class Builds implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void protect(BlockBreakEvent event) {
+        if (event.isCancelled()) return;
         UUID id = owner(event.getBlock().getLocation());
-        if (id != null && !id.equals(event.getPlayer().getUniqueId())) {
-            event.setCancelled(true);
-            event.getPlayer().sendMessage(Lang.BREAK_CHEST_OWNER.toString());
+        if (id == null) return;
+        // Handle this break ourselves. Vanilla must not drop an extra chest or
+        // duplicate the supplies we return to the owner.
+        event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (!id.equals(player.getUniqueId())) {
+            player.sendMessage(Lang.BREAK_CHEST_OWNER.toString());
+            return;
+        }
+        Job job = jobs.get(id);
+        if (job == null) {
+            player.sendMessage("This build is suspended. Ask an administrator to restore its saved plan.");
+            return;
+        }
+        try {
+            rollback(player, job);
+        } catch (IOException | RuntimeException e) {
+            plugin.getLogger().log(Level.SEVERE, "Could not roll back " + job.name, e);
+            player.sendMessage("Rollback failed. Ask an administrator to check the server log.");
         }
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void broken(BlockBreakEvent event) {
-        if (event.getPlayer().getUniqueId().equals(owner(event.getBlock().getLocation()))) cancel(event.getPlayer());
+    private void rollback(Player player, Job job) throws IOException {
+        var protection = plugin.regions.snapshot();
+        if (!protection.canPlace(player, job.anchor, Material.CHEST)
+                || !(job.anchor.getBlock().getState() instanceof Chest chest)
+                || !job.token.equals(chest.getPersistentDataContainer().get(marker, PersistentDataType.STRING))) {
+            player.sendMessage("Cannot refund a missing, replaced or protected build chest.");
+            return;
+        }
+
+        // Validate every written block before changing anything. Never erase a
+        // replacement, someone else's inventory or a newly protected block.
+        Map<Material, Integer> spent = new LinkedHashMap<>();
+        for (int i = 0; i < job.next; i++) {
+            var step = job.steps.get(i);
+            var at = step.at(job.anchor);
+            if (!protection.canPlace(player, at, step.data().getMaterial())
+                    || !at.getBlock().getBlockData().getAsString().equals(step.data().getAsString())
+                    || (at.getBlock().getState() instanceof InventoryHolder holder && !holder.getInventory().isEmpty())) {
+                player.sendMessage("Rollback blocked. Check changed blocks, inventories, loaded chunks and claims.");
+                return;
+            }
+            if (job.survival && step.count() > 0) spent.merge(step.cost(), step.count(), Integer::sum);
+        }
+
+        var source = plugin.schematics.load(job.name);
+        if (!job.planHash.equals(fingerprint(source.plan(job.facing, job.survival)))) {
+            player.sendMessage("Restore the original schematic before requesting a refund.");
+            return;
+        }
+        var returns = new ArrayList<ItemStack>();
+        returns.add(plugin.schematics.item(source, 1, job.survival));
+        var supplies = chest.getBlockInventory();
+        for (var item : supplies.getContents()) {
+            if (item != null) returns.add(item.clone());
+        }
+        spent.forEach((material, amount) -> {
+            int limit = Math.max(1, material.getMaxStackSize());
+            for (int left = amount; left > 0; left -= limit) {
+                returns.add(new ItemStack(material, Math.min(limit, left)));
+            }
+        });
+
+        // Commit the removal before issuing transferable items. A failed save
+        // must leave both the job and its chest intact for a later retry.
+        UUID id = player.getUniqueId();
+        jobs.remove(id);
+        dirty = true;
+        if (!save()) {
+            jobs.put(id, job);
+            player.sendMessage("Cannot save rollback. The chest is intact. Try again later.");
+            return;
+        }
+        for (int i = job.next - 1; i >= 0; i--) {
+            job.steps.get(i).at(job.anchor).getBlock().setType(job.originalAir.getOrDefault(i, Material.AIR), false);
+        }
+        supplies.clear();
+        job.anchor.getBlock().setType(job.originalAir.getOrDefault(-1, Material.AIR), false);
+        for (var item : returns) {
+            player.getInventory().addItem(item).values().forEach(extra ->
+                player.getWorld().dropItemNaturally(player.getLocation(), extra));
+        }
+        player.sendMessage(Lang.REFUND.toString());
     }
 
     @EventHandler public void quit(PlayerQuitEvent event) { if (has(event.getPlayer())) save(); }

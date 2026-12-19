@@ -12,6 +12,7 @@ messages:
   console: 'Run this command in game.'
   preview: 'Keep the chest in hand. Type yes, rotate or cancel within %n seconds.'
   build-cancel: 'Placement cancelled.'
+  break-chest: 'Build rolled back. Chest and materials returned.'
   break-chest-owner: 'Only the owner can break this build chest.'
   interact-chest: 'Only the owner can use this build chest.'
   empty-clipboard: 'Your WorldEdit clipboard is empty. Use //copy first.'
