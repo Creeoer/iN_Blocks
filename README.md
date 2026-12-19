@@ -39,7 +39,7 @@ These permissions default to operators.
 
 The chest respects the original Bukkit placement event. The plugin checks the chest and every rotated target before showing or rotating a preview. It enforces world borders, loaded chunks, build height and spawn protection. Operators still go through plugin checks. A detected adapter failure blocks previews until fixed and reloaded.
 
-`Options.check-radius` defaults to `5`. Leave five blocks between the nearest part of the structure and land where the player cannot build. A protected block five positions away leaves only four intervening blocks, so placement fails. Six positions away passes. Set the value to `0` for direct placement checks only. Apply changes with `/in reload`.
+`Options.check-radius` defaults to `5`. Leave five blocks between the nearest part of the structure and land where the player cannot build. A protected block five positions away leaves only four intervening blocks, so placement fails. Six positions away passes. Set the value to 0 for direct placement checks only. Values outside 0–32 block placement to avoid excessive work on the server thread. Apply changes with `/in reload`.
 
 The buffer extends in both horizontal axes, including diagonal corners, at each placed block's height. It follows the rotated non-air blocks. The supply chest gets its own direct check. Ordinary blocks in the buffer are fine, but the buffer must be inside the world border, in loaded chunks and permitted by the protection providers.
 

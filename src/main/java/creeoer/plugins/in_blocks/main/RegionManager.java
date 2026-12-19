@@ -4,7 +4,6 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.plugin.RegisteredServiceProvider;
 
 import java.util.*;
 import java.util.logging.Level;
@@ -16,6 +15,11 @@ final class RegionManager {
 
     RegionManager(iN_Blocks plugin) {
         this.plugin = plugin;
+        int radius = plugin.getConfig().getInt("Options.check-radius", 5);
+        if (radius < 0 || radius > 32) {
+            failed = true;
+            plugin.getLogger().severe("Options.check-radius must be 0 through 32. Fix the value and run /in reload.");
+        }
         var manager = plugin.getServer().getPluginManager();
         for (String name : plugin.getDescription().getSoftDepend()) {
             if (name.equals("Vault")) continue;
@@ -37,6 +41,29 @@ final class RegionManager {
     }
 
     boolean allows(Player p, Location at, Material type) {
+        return snapshot().canPlace(p, at, type);
+    }
+
+    // A pass runs synchronously. Refresh service registrations for the next
+    // preview, confirmation or tick, but still query live claims at every point.
+    BuildProtection snapshot() {
+        try {
+            var providers = new ArrayList<>(checks.entrySet());
+            var required = new HashSet<>(plugin.getConfig().getStringList("Options.required-protections"));
+            required.removeAll(checks.keySet());
+            for (var service : plugin.getServer().getServicesManager().getRegistrations(BuildProtection.class)) {
+                String name = service.getPlugin().getName();
+                providers.add(Map.entry(name, service.getProvider()));
+                required.remove(name);
+            }
+            if (required.isEmpty()) return (p, at, type) -> allows(p, at, type, providers);
+        } catch (RuntimeException | LinkageError e) {
+            fail("BuildProtection", e);
+        }
+        return (p, at, type) -> false;
+    }
+
+    private boolean allows(Player p, Location at, Material type, List<Map.Entry<String, BuildProtection>> providers) {
         if (failed || p.getWorld() != at.getWorld()) return false;
         var world = at.getWorld();
         if (at.getBlockY() < world.getMinHeight() || at.getBlockY() >= world.getMaxHeight()
@@ -51,19 +78,11 @@ final class RegionManager {
         }
         String current = "BuildProtection";
         try {
-            for (var entry : checks.entrySet()) {
+            for (var entry : providers) {
                 current = entry.getKey();
                 if (!entry.getValue().canPlace(p, at.clone(), type)) return false;
             }
-            var required = new HashSet<>(plugin.getConfig().getStringList("Options.required-protections"));
-            required.removeAll(checks.keySet());
-            for (RegisteredServiceProvider<BuildProtection> service :
-                    plugin.getServer().getServicesManager().getRegistrations(BuildProtection.class)) {
-                current = service.getPlugin().getName();
-                if (!service.getProvider().canPlace(p, at.clone(), type)) return false;
-                required.remove(current);
-            }
-            return required.isEmpty();
+            return true;
         } catch (RuntimeException | LinkageError e) {
             fail(current, e);
             return false;

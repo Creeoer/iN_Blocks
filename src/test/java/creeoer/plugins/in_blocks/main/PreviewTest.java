@@ -32,6 +32,7 @@ class PreviewTest {
         when(air.isAir()).thenReturn(true);
         plugin.schematics = mock(SchematicManager.class);
         plugin.regions = mock(RegionManager.class);
+        when(plugin.regions.snapshot()).thenReturn(plugin.regions::allows);
         when(plugin.getServer()).thenReturn(server);
         var scheduler = mock(BukkitScheduler.class);
         when(server.getScheduler()).thenReturn(scheduler);

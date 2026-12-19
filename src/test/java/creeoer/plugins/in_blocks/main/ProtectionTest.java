@@ -123,4 +123,28 @@ class ProtectionTest {
         assertFalse(pass.allows(at, Material.CHEST));
         assertFalse(pass.allows(at.clone().add(0, 1, 0), Material.STONE));
     }
+
+    @Test
+    void mixedOrderRangesVisitEachLocationOnceAndSnapshotProvidersOnce() {
+        plugin.regions = regions;
+        when(world.isChunkLoaded(anyInt(), anyInt())).thenReturn(true);
+        Set<Location> visited = new HashSet<>();
+        register("Claim", (p, pos, type) -> visited.add(pos));
+        clearInvocations(server);
+        var pass = new BuildClearance(plugin, player);
+        for (int z : List.of(0, 19, 9, 8, -2, 12, -1, 5)) {
+            assertTrue(pass.allows(at.clone().add(0, 0, z), Material.STONE));
+        }
+        assertEquals(11 * 32, visited.size());
+        verify(server).getServicesManager();
+    }
+
+    @Test
+    void invalidRadiusNeverWeakensProtection() {
+        plugin.regions = regions;
+        for (int invalid : List.of(-1, 33, Integer.MAX_VALUE)) {
+            config.set("Options.check-radius", invalid);
+            assertFalse(new BuildClearance(plugin, player).allows(at, Material.STONE));
+        }
+    }
 }
