@@ -66,9 +66,10 @@ final class Previews implements Listener {
         for (var side : List.of(BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST)) {
             if (anchor.getBlock().getRelative(side).getType() == Material.CHEST) return false;
         }
+        var clearance = new BuildClearance(plugin, p);
         for (var step : steps) {
             var at = step.at(anchor);
-            if (!plugin.regions.allows(p, at, step.data().getMaterial()) || !at.getBlock().getType().isAir()) return false;
+            if (!clearance.allows(at, step.data().getMaterial()) || !at.getBlock().getType().isAir()) return false;
         }
         return true;
     }

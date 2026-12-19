@@ -121,4 +121,14 @@ class PreviewTest {
         previews.changedWorld(changed);
         assertFalse(previews.uses("tower"));
     }
+
+    @Test
+    void rotationRechecksBufferEvenWhenTheNewTargetItselfIsAllowed() {
+        Player p = preview(10);
+        // South preview starts at X 10. Rotating west moves the edge to X 9.
+        when(plugin.regions.allows(p, new Location(world, 4, 64, 1), Material.STONE)).thenReturn(false);
+        assertTrue(previews.answer(p, "rotate"));
+        assertTrue(previews.answer(p, "cancel"));
+        verify(held, never()).setAmount(anyInt());
+    }
 }

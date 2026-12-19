@@ -5,6 +5,8 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.*;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import java.util.*;
 import java.util.logging.Logger;
 import static org.junit.jupiter.api.Assertions.*;
@@ -78,5 +80,47 @@ class ProtectionTest {
         assertFalse(regions.allows(player, at.clone().add(16, 0, 0), Material.STONE));
         when(world.getWorldBorder().isInside(any())).thenReturn(false);
         assertFalse(regions.allows(player, at, Material.STONE));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1,0","-1,0","0,1","0,-1","1,1","1,-1","-1,1","-1,-1"})
+    void fiveClearBlocksRequiredOnEverySideAndCorner(int dx, int dz) {
+        when(world.isChunkLoaded(anyInt(), anyInt())).thenReturn(true);
+        plugin.regions = regions;
+        var claim = at.clone().add(dx * 5, 0, dz * 5);
+        register("Claim", (p, pos, type) -> !pos.equals(claim));
+        assertFalse(new BuildClearance(plugin, player).allows(at, Material.STONE));
+        claim.add(dx, 0, dz);
+        assertTrue(new BuildClearance(plugin, player).allows(at, Material.STONE));
+    }
+
+    @Test
+    void disabledBufferStillChecksTargetAndChangingRadiusTakesEffectOnNextPass() {
+        plugin.regions = regions;
+        var claim = at.clone().add(1, 0, 0);
+        register("Claim", (p, pos, type) -> !pos.equals(claim));
+        config.set("Options.check-radius", 0);
+        assertTrue(new BuildClearance(plugin, player).allows(at, Material.STONE));
+        assertFalse(new BuildClearance(plugin, player).allows(claim, Material.STONE));
+        config.set("Options.check-radius", 1);
+        assertFalse(new BuildClearance(plugin, player).allows(at, Material.STONE));
+    }
+
+    @Test
+    void overlappingSquaresDeduplicateWithoutSkippingOtherMaterialsOrElevations() {
+        plugin.regions = regions;
+        config.set("Options.check-radius", 1);
+        List<Location> calls = new ArrayList<>();
+        register("Claim", (p, pos, type) -> {
+            calls.add(pos);
+            return type != Material.CHEST && pos.getBlockY() == at.getBlockY();
+        });
+        var pass = new BuildClearance(plugin, player);
+        assertTrue(pass.allows(at, Material.STONE));
+        assertTrue(pass.allows(at.clone().add(1, 0, 0), Material.STONE));
+        assertEquals(12, calls.size());
+        assertEquals(12, new HashSet<>(calls).size());
+        assertFalse(pass.allows(at, Material.CHEST));
+        assertFalse(pass.allows(at.clone().add(0, 1, 0), Material.STONE));
     }
 }

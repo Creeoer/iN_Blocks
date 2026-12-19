@@ -39,6 +39,10 @@ These permissions default to operators.
 
 The chest respects the original Bukkit placement event. The plugin checks the chest and every rotated target before showing or rotating a preview. It enforces world borders, loaded chunks, build height and spawn protection. Operators still go through plugin checks. A detected adapter failure blocks previews until fixed and reloaded.
 
+`Options.check-radius` defaults to `5`. Leave five blocks between the nearest part of the structure and land where the player cannot build. A protected block five positions away leaves only four intervening blocks, so placement fails. Six positions away passes. Set the value to `0` for direct placement checks only. Apply changes with `/in reload`.
+
+The buffer extends in both horizontal axes, including diagonal corners, at each placed block's height. It follows the rotated non-air blocks. The supply chest gets its own direct check. Ordinary blocks in the buffer are fine, but the buffer must be inside the world border, in loaded chunks and permitted by the protection providers.
+
 - Direct hooks cover [FactionsUUID 4](https://github.com/FactionsU/UID), [SaberFactions](https://github.com/SaberLLC/Saber-Factions), Towny, Lands, RedProtect and PreciousStones. The Factions name also supports the older FactionsUUID adapter.
 - [ProtectionLib](https://github.com/oraxen/protectionlib) supplies individual adapters for WorldGuard, GriefPrevention, PlotSquared, BentoBox, Residence, HuskClaims, HuskTowns, CrashClaim and NoBuildPlus. Plot roads are checked separately. Forks or API changes can make an adapter incompatible.
 - For a protected server, set `Options.required-protections` to the actual plugin names, for example `[WorldGuard, FactionsUUID]`. Missing required hooks block previews. The default empty list permits servers with no claims plugins.
