@@ -52,9 +52,14 @@ final class ProtectionHooks {
             || !(boolean) invoke(deny, null, p, at, build, false);
     }
 
-    private static BuildProtection factions(iN_Blocks owner, Plugin plugin, ClassLoader loader)
+    static BuildProtection factions(iN_Blocks owner, Plugin plugin, ClassLoader loader)
             throws ReflectiveOperationException {
-        var listener = loader.loadClass("com.massivecraft.factions.listeners.FactionsBlockListener");
+        Class<?> listener;
+        try {
+            listener = loader.loadClass("com.massivecraft.factions.listeners.FactionsBlockListener");
+        } catch (ClassNotFoundException missing) {
+            return massiveCore(loader);
+        }
         try {
             var check = listener.getMethod("playerCanBuildDestroyBlock", Player.class, Location.class,
                 String.class, boolean.class);
@@ -63,6 +68,35 @@ final class ProtectionHooks {
             var adapter = new FactionsUuidCompat(owner, plugin);
             return (p, at, material) -> adapter.canBuild(p, at);
         }
+    }
+
+    // The MassiveCore fork exposes a board instead of FactionsBlockListener.
+    private static BuildProtection massiveCore(ClassLoader loader) throws ReflectiveOperationException {
+        String root = "com.massivecraft.factions.entity.";
+        var position = loader.loadClass("com.massivecraft.massivecore.ps.PS");
+        var from = position.getMethod("valueOf", Location.class);
+        var board = loader.loadClass(root + "BoardColl");
+        var instance = board.getMethod("get").invoke(null);
+        var find = board.getMethod("getFactionAt", position);
+        var factions = loader.loadClass(root + "FactionColl");
+        var all = factions.getMethod("get").invoke(null);
+        var wilderness = factions.getMethod("getNone").invoke(all);
+        var safe = factions.getMethod("getSafezone").invoke(all);
+        var war = factions.getMethod("getWarzone").invoke(all);
+        var member = loader.loadClass(root + "MPlayer");
+        var lookup = java.util.Arrays.stream(member.getMethods())
+            .filter(m -> m.getName().equals("get") && m.getParameterCount() == 1
+                && m.getParameterTypes()[0].isAssignableFrom(UUID.class)
+                && java.lang.reflect.Modifier.isStatic(m.getModifiers()))
+            .findFirst().orElseThrow(NoSuchMethodException::new);
+        var faction = member.getMethod("getFaction");
+        return (p, at, material) -> {
+            var owner = invoke(find, instance, invoke(from, null, at));
+            if (owner == null || owner.equals(safe) || owner.equals(war)) return false;
+            if (owner.equals(wilderness)) return true;
+            var player = invoke(lookup, null, p.getUniqueId());
+            return player != null && owner.equals(invoke(faction, player));
+        };
     }
 
     private static BuildProtection towny(ClassLoader loader) throws ReflectiveOperationException {
