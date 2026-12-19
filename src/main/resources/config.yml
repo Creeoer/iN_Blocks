@@ -1,0 +1,3 @@
+Options:
+  # Maximum clipboard volume, including air.
+  max-volume: 32768

@@ -1,0 +1,21 @@
+name: iN_Blocks
+version: '${version}'
+api-version: '26.3'
+main: creeoer.plugins.in_blocks.main.iN_Blocks
+author: Creeoer
+depend: [WorldEdit]
+
+commands:
+  in:
+    description: Manage schematics
+    usage: "/in create <name> | delete <name> | list | reload"
+
+permissions:
+  in.create:
+    default: op
+  in.remove:
+    default: op
+  in.list:
+    default: op
+  in.reload:
+    default: op
