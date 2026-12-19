@@ -35,19 +35,34 @@ final class SchematicManager {
         }
     }
 
-    List<String> names() throws IOException {
+    private List<Path> files() throws IOException {
         try (var files = Files.list(dir)) {
-            return files.filter(Files::isRegularFile).map(p -> p.getFileName().toString())
-                .filter(n -> n.matches("[a-zA-Z0-9_-]{1,64}[.](schem|schematic)"))
-                .map(n -> n.substring(0, n.indexOf('.'))).distinct().sorted().toList();
+            return files.filter(Files::isRegularFile)
+                .filter(p -> p.getFileName().toString().matches("[a-zA-Z0-9_-]{1,64}[.](schem|schematic)"))
+                .toList();
         }
+    }
+
+    private static String stem(Path path) {
+        String name = path.getFileName().toString();
+        return name.substring(0, name.indexOf('.'));
+    }
+
+    List<String> names() throws IOException {
+        return files().stream().map(SchematicManager::stem).distinct().sorted().toList();
     }
 
     private Path file(String name) throws IOException {
         validateName(name);
-        if (!names().contains(name)) throw new IllegalArgumentException("Unknown schematic: " + name);
-        Path modern = dir.resolve(name + ".schem");
-        return Files.exists(modern) ? modern : dir.resolve(name + ".schematic");
+        var matches = files().stream().filter(p -> name.equalsIgnoreCase(stem(p))).toList();
+        if (matches.size() > 1) {
+            throw new IllegalArgumentException("Ambiguous schematic " + name
+                + ". Rename the duplicate files before loading or deleting.");
+        }
+        if (matches.isEmpty() || !name.equals(stem(matches.getFirst()))) {
+            throw new IllegalArgumentException("Unknown schematic: " + name);
+        }
+        return matches.getFirst();
     }
 
     private YamlConfiguration directions() throws IOException {
