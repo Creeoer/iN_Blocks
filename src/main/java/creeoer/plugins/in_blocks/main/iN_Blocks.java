@@ -1,0 +1,33 @@
+package creeoer.plugins.in_blocks.main;
+
+import creeoer.plugins.in_blocks.objects.Lang;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.logging.Level;
+
+public final class iN_Blocks extends JavaPlugin {
+    SchematicManager schematics;
+
+    @Override
+    public void onEnable() {
+        try {
+            saveDefaultConfig();
+            schematics = new SchematicManager(this);
+            reloadSettings();
+            getCommand("in").setExecutor(new Commands(this));
+        } catch (IOException | RuntimeException | LinkageError e) {
+            getLogger().log(Level.SEVERE, "Initialization failed", e);
+            getServer().getPluginManager().disablePlugin(this);
+        }
+    }
+
+    void reloadSettings() {
+        reloadConfig();
+        var lang = new File(getDataFolder(), "lang.yml");
+        if (!lang.exists()) saveResource("lang.yml", false);
+        Lang.setFile(YamlConfiguration.loadConfiguration(lang));
+    }
+}

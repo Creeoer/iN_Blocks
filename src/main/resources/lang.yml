@@ -1,0 +1,6 @@
+messages:
+  no-perm: 'You do not have permission.'
+  create: 'Saved %s facing %d.'
+  delete: 'Deleted %s.'
+  console: 'Run this command in game.'
+  empty-clipboard: 'Your WorldEdit clipboard is empty. Use //copy first.'
