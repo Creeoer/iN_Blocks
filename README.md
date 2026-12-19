@@ -35,12 +35,31 @@ Build chests are tied to the source layout. Reissue earlier unversioned items an
 
 These permissions default to operators.
 
+## Claims and protection
+
+The chest respects the original Bukkit placement event. The plugin checks the chest and every rotated target before showing or rotating a preview. It enforces world borders, loaded chunks, build height and spawn protection. Operators still go through plugin checks. A detected adapter failure blocks previews until fixed and reloaded.
+
+`Options.check-radius` defaults to `5`. Leave five blocks between the nearest part of the structure and land where the player cannot build. A protected block five positions away leaves only four intervening blocks, so placement fails. Six positions away passes. Set the value to 0 for direct placement checks only. Values outside 0–32 block placement to avoid excessive work on the server thread. Apply changes with `/in reload`.
+
+The buffer extends in both horizontal axes, including diagonal corners, at each placed block's height. It follows the rotated non-air blocks. The supply chest gets its own direct check. Ordinary blocks in the buffer are fine, but the buffer must be inside the world border, in loaded chunks and permitted by the protection providers.
+
+- Direct hooks cover [FactionsUUID 4](https://github.com/FactionsU/UID), [SaberFactions](https://github.com/SaberLLC/Saber-Factions), Towny, Lands, RedProtect and PreciousStones. The Factions name also supports the older FactionsUUID adapter and MassiveCore boards. For MassiveCore, wilderness and the player's own faction are allowed, with safe zones and war zones excluded.
+- [ProtectionLib](https://github.com/oraxen/protectionlib) supplies individual adapters for WorldGuard, GriefPrevention, PlotSquared, BentoBox, Residence, HuskClaims, HuskTowns, CrashClaim and NoBuildPlus. Plot roads are checked separately. Forks or API changes can make an adapter incompatible.
+- iN_Blocks detects supported protection plugins automatically at startup and on `/in reload`. Servers without a claims plugin can build with the standard world and spawn checks. If a protection plugin is absent at startup, its claims cannot be checked.
+- Other plugins can register `creeoer.plugins.in_blocks.main.BuildProtection` through Bukkit's ServicesManager. All registered providers must allow each block. A plugin that only listens for normal block placements will see the initial chest, with no guarantee of coverage beyond it.
+
+```java
+getServer().getServicesManager().register(BuildProtection.class,
+    (player, location, material) -> myClaims.canPlace(player, location, material),
+    this, ServicePriority.Normal);
+```
+
 ## Upgrading from 1.6
 
 Back up the world and plugin data. Finish or cancel old builds first. Keep `schematics/` and `schematics.yml`. Old `.schematic` files use WorldEdit's legacy reader and recorded 1.6 directions are corrected by 180 degrees. Unindexed files default to north. New files use Sponge v3 `.schem`. Names allow 1–64 letters, digits, hyphens and underscores. Duplicate stems, including names differing only in case, block loading and deletion until you rename the files. Integrations using iNPlaceEvent can read sizeX, sizeY, sizeZ and getBlockRequirements() on the source schematic. Recompile users of getRegion() for WorldEdit 7 Clipboard in place of CuboidClipboard. Preview each import before use.
 
 ## Build and test
 
-Install a JDK 25 discoverable by Gradle. Run `.\gradlew.bat clean build` on Windows or `./gradlew clean build` on Linux and macOS. Output is `build/libs/iN_Blocks-2.0.0.jar`. The Gradle 9.9.4 wrapper verifies the distribution checksum. Spigot and the WorldEdit 7.4.6 API are compile-only.
+Install a JDK 25 discoverable by Gradle. Run `.\gradlew.bat clean build` on Windows or `./gradlew clean build` on Linux and macOS. Output is `build/libs/iN_Blocks-2.0.0.jar`. The Gradle 9.9.4 wrapper verifies the distribution checksum. Spigot and the WorldEdit 7.4.6 API are compile-only. The JAR bundles ProtectionLib 1.8.1.
 
 The default build compiles once against Spigot 26.3, then runs the same tests against 26.3 (`test`) and 26.4.1 (`compatibilityTest`). Both tasks use the WorldEdit 7.4.6 API. To check a later Spigot API without changing the release target, run `.\gradlew.bat compatibilityTest "-PnewerMinecraft=26.4.1"` with the desired version.
