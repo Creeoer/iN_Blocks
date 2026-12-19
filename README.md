@@ -39,7 +39,7 @@ Build chests are tied to the source layout. Reissue earlier unversioned items an
 | Create or buy from a sign | `in.sign.define` or `in.sign.use` |
 | Place a name listed in `Options.permissions` | `in.<name>` |
 
-These permissions default to operators. Only trusted staff should have create, give, remove or sign definition permissions. For shops, install Vault and an economy provider, enable `Options.economy-enabled`, and put `[iN_Blocks]`, a nonnegative integer price and the schematic name on the first three lines of the front of a sign.
+These permissions default to operators. Only trusted staff should have create, give, remove or sign definition permissions. For shops, install Vault and an economy provider, leave `Options.economy-enabled` enabled (the 1.6 default), and put `[iN_Blocks]`, a nonnegative integer price and the schematic name on the first three lines of the front of a sign. Only the front is clickable for purchases. Buyers must have permission to place the schematic. Disabling the economy leaves sign edits and clicks alone.
 
 ## Claims and protection
 

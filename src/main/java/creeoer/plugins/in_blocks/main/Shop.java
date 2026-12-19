@@ -19,6 +19,8 @@ final class Shop implements Listener {
 
     private String label() { return plugin.getConfig().getString("Options.sign-name", "§b[§eiN_Blocks§b]"); }
 
+    private boolean enabled() { return plugin.getConfig().getBoolean("Options.economy-enabled"); }
+
     private static int price(String line) {
         int price = Integer.parseInt(line);
         if (price < 0) throw new IllegalArgumentException();
@@ -27,7 +29,7 @@ final class Shop implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void define(SignChangeEvent event) {
-        if (event.getSide() != Side.FRONT || !ChatColor.stripColor(label()).equalsIgnoreCase(
+        if (!enabled() || event.getSide() != Side.FRONT || !ChatColor.stripColor(label()).equalsIgnoreCase(
                 ChatColor.stripColor(event.getLine(0)))) return;
         try {
             if (!event.getPlayer().hasPermission("in.sign.define")) throw new IllegalArgumentException();
@@ -43,13 +45,12 @@ final class Shop implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void buy(PlayerInteractEvent event) {
-        if (event.getHand() != EquipmentSlot.HAND || event.getAction() != Action.RIGHT_CLICK_BLOCK
+        if (!enabled() || event.getHand() != EquipmentSlot.HAND || event.getAction() != Action.RIGHT_CLICK_BLOCK
                 || !(event.getClickedBlock().getState() instanceof Sign sign)) return;
         var front = sign.getSide(Side.FRONT);
-        if (!label().equals(front.getLine(0))) return;
+        if (sign.getTargetSide(event.getPlayer()) != front || !label().equals(front.getLine(0))) return;
         event.setCancelled(true);
         var player = event.getPlayer();
-        if (!plugin.getConfig().getBoolean("Options.economy-enabled")) return;
         if (!player.hasPermission("in.sign.use")) {
             player.sendMessage(Lang.NO_PERM.toString());
             return;
@@ -61,7 +62,12 @@ final class Shop implements Listener {
         }
         try {
             int cost = price(front.getLine(1));
-            var item = plugin.schematics.item(front.getLine(2), 1);
+            String name = front.getLine(2);
+            if (!plugin.permitted(player, name)) {
+                player.sendMessage(Lang.NO_PERM.toString());
+                return;
+            }
+            var item = plugin.schematics.item(name, 1);
             if (!economy.withdrawPlayer(player, cost).transactionSuccess()) {
                 player.sendMessage(Lang.AFFORD.toString());
                 return;

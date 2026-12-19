@@ -14,6 +14,6 @@ Options:
   survival-mode: true
   sound: false
   # Requires Vault and an economy provider.
-  economy-enabled: false
+  economy-enabled: true
   # Minutes from initial confirmation, zero disables expiration.
   expiry-time: 1200
