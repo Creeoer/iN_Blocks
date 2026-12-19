@@ -40,6 +40,8 @@ public final class iN_Blocks extends JavaPlugin {
     }
 
 
+    boolean survival() { return getConfig().getBoolean("Options.survival-mode", true); }
+
     boolean permitted(Player player, String name) {
         return !getConfig().getStringList("Options.permissions").contains(name) || player.hasPermission("in." + name);
     }

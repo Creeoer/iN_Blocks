@@ -1,6 +1,7 @@
 package creeoer.plugins.in_blocks.main;
 
 import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.type.*;
 import org.bukkit.block.structure.StructureRotation;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -54,7 +55,7 @@ class FacingTest {
                 when(original.clone()).thenReturn(copy);
                 var schematic = new BuildSchematic("test", source, 4, 3,
                     List.of(new BuildSchematic.Cell(2, 1, 1, original)));
-                var step = schematic.plan(target).getFirst();
+                var step = schematic.plan(target, false).getFirst();
                 assertEquals(source.offset(2, 1, 4, 3, target), new Facing.Offset(step.x(), step.z()));
                 assertSame(copy, step.data());
                 verify(copy).rotate(rotations.get(turns));
@@ -68,6 +69,20 @@ class FacingTest {
         assertEquals(new Facing.Offset(0, -1), Facing.NORTH.offset(1, 1, 3, 2, Facing.NORTH));
         assertEquals(new Facing.Offset(1, 0), Facing.NORTH.offset(1, 1, 3, 2, Facing.EAST));
         assertEquals(new Facing.Offset(2, 1), Facing.NORTH.offset(2, 0, 3, 2, Facing.EAST));
+    }
+
+    @Test
+    void multiBlockCosts() {
+        var door = mock(Door.class);
+        when(door.getHalf()).thenReturn(Door.Half.TOP, Door.Half.BOTTOM);
+        assertEquals(0, BuildSchematic.costCount(door));
+        assertEquals(1, BuildSchematic.costCount(door));
+        var stairs = mock(Stairs.class);
+        when(stairs.getHalf()).thenReturn(Stairs.Half.TOP);
+        assertEquals(1, BuildSchematic.costCount(stairs));
+        var slab = mock(Slab.class);
+        when(slab.getType()).thenReturn(Slab.Type.DOUBLE);
+        assertEquals(2, BuildSchematic.costCount(slab));
     }
 
     @Test

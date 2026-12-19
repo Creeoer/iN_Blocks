@@ -75,7 +75,7 @@ final class Previews implements Listener {
     }
 
     private void show(Player p, BuildSchematic schematic, Location anchor, EquipmentSlot hand, Facing facing) {
-        var steps = schematic.plan(facing);
+        var steps = schematic.plan(facing, plugin.survival());
         if (!clear(p, anchor, steps)) {
             p.sendMessage(Lang.BAD_PLACE.toString());
             return;

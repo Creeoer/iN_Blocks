@@ -8,3 +8,4 @@ Options:
   # Maximum clipboard volume, including air.
   max-volume: 32768
   use-lore: false
+  survival-mode: true

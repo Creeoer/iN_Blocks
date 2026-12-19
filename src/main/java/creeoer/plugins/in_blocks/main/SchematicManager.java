@@ -198,6 +198,7 @@ final class SchematicManager {
         List<String> lore = new ArrayList<>();
         if (plugin.getConfig().getBoolean("Options.use-lore")) lore.add(label);
         else meta.setDisplayName(label);
+        if (plugin.survival()) schematic.requirements().forEach((m, n) -> lore.add("§6" + n + " " + m));
         meta.setLore(lore);
         stack.setItemMeta(meta);
         return stack;
