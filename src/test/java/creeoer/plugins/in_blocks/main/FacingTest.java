@@ -75,5 +75,9 @@ class FacingTest {
         for (String name : List.of("..", "../base", "foo.bar", "folder\\file", "", "x".repeat(65))) {
             assertThrows(IllegalArgumentException.class, () -> SchematicManager.validateName(name));
         }
+        for (String amount : List.of("0", "-2", "65", "oops", "100000000000")) {
+            assertThrows(IllegalArgumentException.class, () -> Commands.amount(amount));
+        }
+        assertEquals(64, Commands.amount("64"));
     }
 }

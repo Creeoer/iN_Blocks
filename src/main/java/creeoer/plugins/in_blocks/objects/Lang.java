@@ -3,10 +3,13 @@ package creeoer.plugins.in_blocks.objects;
 import org.bukkit.configuration.file.FileConfiguration;
 
 public enum Lang {
+    BAD_PLACE("no-place", "Cannot build here."),
     NO_PERM("no-perm", "You do not have permission."),
     CREATE("create", "Saved %s facing %d."),
     DELETE("delete", "Deleted %s."),
     CONSOLE("console", "Run this command in game."),
+    PREVIEW("preview", "Type rotate or cancel within %n seconds."),
+    CANCEL("build-cancel", "Placement cancelled."),
     EMPTY_CLIPBOARD("empty-clipboard", "Your WorldEdit clipboard is empty.");
 
     private static FileConfiguration messages;

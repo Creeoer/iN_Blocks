@@ -7,11 +7,13 @@ depend: [WorldEdit]
 
 commands:
   in:
-    description: Manage schematics
-    usage: "/in create <name> | delete <name> | list | reload"
+    description: Manage schematics and preview builds
+    usage: "/in create <name> | give <player> <name> [1-64] | delete <name> | list | reload | rotate | cancel"
 
 permissions:
   in.create:
+    default: op
+  in.give:
     default: op
   in.remove:
     default: op

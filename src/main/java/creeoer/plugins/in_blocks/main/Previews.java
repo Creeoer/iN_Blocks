@@ -1,0 +1,132 @@
+package creeoer.plugins.in_blocks.main;
+
+import creeoer.plugins.in_blocks.objects.Lang;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.block.BlockFace;
+import org.bukkit.entity.Player;
+import org.bukkit.event.*;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.player.*;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.io.IOException;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
+
+final class Previews implements Listener {
+    private final iN_Blocks plugin;
+    // Only the chat listener reads this map off the main thread.
+    private final Map<UUID, Preview> active = new ConcurrentHashMap<>();
+
+    private record Preview(Player player, BuildSchematic schematic, Location anchor, EquipmentSlot hand,
+                           Facing facing, List<BuildSchematic.Step> steps, BukkitTask timeout) {}
+
+    Previews(iN_Blocks plugin) { this.plugin = plugin; }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void place(BlockPlaceEvent event) {
+        String name = plugin.schematics.identify(event.getItemInHand());
+        if (name == null) return;
+        event.setCancelled(true);
+        if (!event.canBuild() || !event.getBlockReplacedState().getType().isAir()) return;
+        Player p = event.getPlayer();
+        var anchor = event.getBlockPlaced().getLocation();
+        var hand = event.getHand();
+        var facing = Facing.fromYaw(p.getLocation().getYaw());
+        // Wait for Bukkit to roll back the cancelled chest before checking the anchor.
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (!p.isOnline() || p.getWorld() != anchor.getWorld()) return;
+            if (active.containsKey(p.getUniqueId())) {
+                p.sendMessage("Finish or cancel your existing preview first.");
+                return;
+            }
+            if (!plugin.permitted(p, name)) {
+                p.sendMessage(Lang.NO_PERM.toString());
+                return;
+            }
+            try {
+                show(p, plugin.schematics.load(name), anchor, hand, facing);
+            } catch (IOException | RuntimeException e) {
+                plugin.getLogger().log(Level.WARNING, "Cannot preview " + name, e);
+                p.sendMessage("Cannot preview " + name + ". " + e.getMessage());
+            }
+        });
+    }
+
+    private boolean clear(Player p, Location anchor, List<BuildSchematic.Step> steps) {
+        if (!plugin.regions.allows(p, anchor, Material.CHEST) || !anchor.getBlock().getType().isAir()) return false;
+        for (var side : List.of(BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST)) {
+            if (anchor.getBlock().getRelative(side).getType() == Material.CHEST) return false;
+        }
+        for (var step : steps) {
+            var at = step.at(anchor);
+            if (!plugin.regions.allows(p, at, step.data().getMaterial()) || !at.getBlock().getType().isAir()) return false;
+        }
+        return true;
+    }
+
+    private void show(Player p, BuildSchematic schematic, Location anchor, EquipmentSlot hand, Facing facing) {
+        var steps = schematic.plan(facing);
+        if (!clear(p, anchor, steps)) {
+            p.sendMessage(Lang.BAD_PLACE.toString());
+            return;
+        }
+        int seconds = Math.clamp(plugin.getConfig().getInt("Options.preview-time", 10), 1, 300);
+        var timer = plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            close(p);
+            p.sendMessage("Preview expired.");
+        }, seconds * 20L);
+        active.put(p.getUniqueId(), new Preview(p, schematic, anchor, hand, facing, steps, timer));
+        for (var step : steps) p.sendBlockChange(step.at(anchor), step.data());
+        p.sendMessage(Lang.PREVIEW.toString().replace("%n", Integer.toString(seconds)) + " (" + facing + ")");
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void chat(AsyncPlayerChatEvent event) {
+        var player = event.getPlayer();
+        var preview = active.get(player.getUniqueId());
+        String reply = event.getMessage().trim().toLowerCase(Locale.ROOT);
+        if (preview == null || !Set.of("no", "rotate", "cancel").contains(reply)) return;
+        event.setCancelled(true);
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (active.get(player.getUniqueId()) == preview) answer(player, reply);
+        });
+    }
+
+    boolean answer(Player p, String reply) {
+        Preview preview = close(p);
+        if (preview == null) return false;
+        if (reply.equals("rotate")) {
+            show(p, preview.schematic, preview.anchor, preview.hand, preview.facing.turn(1));
+        } else {
+            p.sendMessage(Lang.CANCEL.toString());
+        }
+        return true;
+    }
+
+    private Preview close(Player p) {
+        Preview preview = active.remove(p.getUniqueId());
+        if (preview == null) return null;
+        preview.timeout.cancel();
+        if (p.isOnline() && p.getWorld() == preview.anchor.getWorld()) {
+            for (var step : preview.steps) {
+                var at = step.at(preview.anchor);
+                if (at.getWorld().isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) {
+                    p.sendBlockChange(at, at.getBlock().getBlockData());
+                }
+            }
+        }
+        return preview;
+    }
+
+    @EventHandler public void quit(PlayerQuitEvent event) { close(event.getPlayer()); }
+    @EventHandler public void changedWorld(PlayerChangedWorldEvent event) { close(event.getPlayer()); }
+
+    void closeAll() { List.copyOf(active.values()).forEach(preview -> close(preview.player)); }
+    boolean uses(String name) {
+        return active.values().stream().anyMatch(preview -> preview.schematic.getName().equals(name));
+    }
+}

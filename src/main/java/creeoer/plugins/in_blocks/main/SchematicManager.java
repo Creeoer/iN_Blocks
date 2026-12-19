@@ -10,9 +10,13 @@ import com.sk89q.worldedit.function.operation.Operations;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.regions.CuboidRegion;
 import com.sk89q.worldedit.session.ClipboardHolder;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 
 import java.io.*;
 import java.nio.file.*;
@@ -21,12 +25,14 @@ import java.util.*;
 final class SchematicManager {
     private final iN_Blocks plugin;
     private final Path dir, index;
+    private final NamespacedKey key;
 
     SchematicManager(iN_Blocks plugin) throws IOException {
         this.plugin = plugin;
         Path root = plugin.getDataFolder().toPath();
         dir = Files.createDirectories(root.resolve("schematics"));
         index = root.resolve("schematics.yml");
+        key = new NamespacedKey(plugin, "schematic");
     }
 
     static void validateName(String name) {
@@ -179,5 +185,24 @@ final class SchematicManager {
         Files.delete(path);
         yaml.set("Schematics." + name, null);
         save(yaml, index);
+    }
+
+    ItemStack item(String name, int amount) throws IOException {
+        load(name);
+        var stack = new ItemStack(Material.CHEST, amount);
+        var meta = stack.getItemMeta();
+        meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, name);
+        var label = "§e" + name + " schematic";
+        List<String> lore = new ArrayList<>();
+        if (plugin.getConfig().getBoolean("Options.use-lore")) lore.add(label);
+        else meta.setDisplayName(label);
+        meta.setLore(lore);
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
+    String identify(ItemStack stack) {
+        if (stack == null || stack.getType() != Material.CHEST || !stack.hasItemMeta()) return null;
+        return stack.getItemMeta().getPersistentDataContainer().get(key, PersistentDataType.STRING);
     }
 }
