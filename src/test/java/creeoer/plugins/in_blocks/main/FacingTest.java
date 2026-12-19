@@ -95,4 +95,29 @@ class FacingTest {
         }
         assertEquals(64, Commands.amount("64"));
     }
+
+    @Test
+    void stackedStatesCostTheirFullItemCount() {
+        Candle candle = mock(Candle.class);
+        when(candle.getCandles()).thenReturn(4);
+        assertEquals(4, BuildSchematic.costCount(candle));
+        SeaPickle pickle = mock(SeaPickle.class);
+        when(pickle.getPickles()).thenReturn(3);
+        assertEquals(3, BuildSchematic.costCount(pickle));
+    }
+
+    @Test
+    void rejectsCroppedHalvesEvenWhenTheirCostWouldBeZero() {
+        var head = mock(Bed.class);
+        when(head.clone()).thenReturn(head);
+        when(head.getPart()).thenReturn(Bed.Part.HEAD);
+        var upper = mock(Door.class);
+        when(upper.clone()).thenReturn(upper);
+        when(upper.getHalf()).thenReturn(Door.Half.TOP);
+        for (BlockData data : List.<BlockData>of(head, upper)) {
+            var cropped = new BuildSchematic("test", Facing.SOUTH, 1, 1,
+                List.of(new BuildSchematic.Cell(0, 0, 0, data)));
+            assertThrows(IllegalArgumentException.class, () -> cropped.plan(Facing.NORTH, true));
+        }
+    }
 }

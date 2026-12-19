@@ -5,6 +5,9 @@ import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.type.Bed;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.persistence.*;
@@ -160,5 +163,73 @@ class BuildsTest {
         var repaired = new Builds(plugin);
         assertTrue(repaired.has(player));
         assertTrue(repaired.cancel(player));
+    }
+
+    @Test
+    void westFacingBedRequiresPaymentAndBothPermissionsBeforeEitherWrite() throws Exception {
+        var supplies = mock(org.bukkit.inventory.Inventory.class);
+        when(chest.getBlockInventory()).thenReturn(supplies);
+        var head = mock(Bed.class);
+        var foot = mock(Bed.class);
+        var material = mock(Material.class);
+        when(material.isItem()).thenReturn(true);
+        when(foot.getPlacementMaterial()).thenReturn(material);
+        when(foot.getMaterial()).thenReturn(material);
+        when(head.getMaterial()).thenReturn(material);
+        when(head.clone()).thenReturn(head);
+        when(foot.clone()).thenReturn(foot);
+        when(head.getPart()).thenReturn(Bed.Part.HEAD);
+        when(foot.getPart()).thenReturn(Bed.Part.FOOT);
+        var bed = new BuildSchematic("bed", Facing.WEST, 2, 1, List.of(
+            new BuildSchematic.Cell(0, 0, 0, head), new BuildSchematic.Cell(1, 0, 0, foot)));
+        when(head.getFacing()).thenReturn(org.bukkit.block.BlockFace.WEST);
+        when(foot.getFacing()).thenReturn(org.bukkit.block.BlockFace.WEST);
+        var steps = bed.plan(Facing.WEST, true);
+        assertSame(foot, steps.getFirst().data());
+        assertEquals(1, steps.getFirst().count());
+        assertEquals(0, steps.getLast().count());
+        var firstAt = steps.getFirst().at(anchor);
+        var lastAt = steps.getLast().at(anchor);
+        when(world.getBlockAt(firstAt)).thenReturn(bottom);
+        when(world.getBlockAt(lastAt)).thenReturn(top);
+        var builds = new Builds(plugin);
+        assertTrue(builds.start(player, "hut", anchor, Facing.WEST, steps, true));
+        try (var items = mockConstruction(ItemStack.class)) {
+            builds.tick();
+            verify(bottom, never()).setBlockData(any(), anyBoolean());
+            verify(top, never()).setBlockData(any(), anyBoolean());
+            when(supplies.containsAtLeast(any(), eq(1))).thenReturn(true);
+            when(plugin.regions.allows(player, lastAt, material)).thenReturn(false);
+            for (int i = 0; i < 20; i++) builds.tick();
+            verify(bottom, never()).setBlockData(any(), anyBoolean());
+            verify(supplies, never()).removeItem(any(ItemStack[].class));
+            when(plugin.regions.allows(player, lastAt, material)).thenReturn(true);
+            for (int i = 0; i < 20; i++) builds.tick();
+            verify(bottom).setBlockData(foot, false);
+            verify(top).setBlockData(head, false);
+            verify(supplies).removeItem(any(ItemStack[].class));
+            assertFalse(builds.has(player));
+        }
+    }
+
+    @Test
+    void emptyChestPausesThenSpendsOneSupplyPerPlacedBlock() throws Exception {
+        var supplies = mock(Inventory.class);
+        when(chest.getBlockInventory()).thenReturn(supplies);
+        var builds = new Builds(plugin);
+        var steps = List.of(new BuildSchematic.Step(1, 0, 0, data, Material.STONE, 1),
+            new BuildSchematic.Step(1, 1, 0, data, Material.STONE, 1));
+        assertTrue(builds.start(player, "hut", anchor, Facing.EAST, steps, true));
+        try (var items = mockConstruction(ItemStack.class)) {
+            builds.tick();
+            verify(bottom, never()).setBlockData(any(), anyBoolean());
+            verify(supplies, never()).removeItem(any(ItemStack[].class));
+            when(supplies.containsAtLeast(any(), eq(1))).thenReturn(true);
+            for (int i = 0; i < 22; i++) builds.tick();
+            verify(bottom).setBlockData(data, false);
+            verify(top).setBlockData(data, false);
+            verify(supplies, times(2)).removeItem(any(ItemStack[].class));
+            assertFalse(builds.has(player));
+        }
     }
 }

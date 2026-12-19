@@ -6,9 +6,15 @@ import org.bukkit.Material;
 import org.bukkit.block.data.Bisected;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.type.Bed;
-import org.bukkit.block.data.type.TrapDoor;
+import org.bukkit.block.data.type.Candle;
+import org.bukkit.block.data.type.FlowerBed;
+import org.bukkit.block.data.type.LeafLitter;
+import org.bukkit.block.data.type.SeaPickle;
 import org.bukkit.block.data.type.Slab;
+import org.bukkit.block.data.type.Snow;
 import org.bukkit.block.data.type.Stairs;
+import org.bukkit.block.data.type.TrapDoor;
+import org.bukkit.block.data.type.TurtleEgg;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -20,6 +26,15 @@ public final class BuildSchematic {
     public final int sizeX, sizeY, sizeZ;
     private final Clipboard region;
     record Step(int x, int y, int z, BlockData data, Material cost, int count) {
+        boolean paired() {
+            return data instanceof Bed || (data instanceof Bisected && !(data instanceof Stairs || data instanceof TrapDoor));
+        }
+
+        boolean secondary() {
+            return data instanceof Bed bed ? bed.getPart() == Bed.Part.HEAD
+                : paired() && ((Bisected) data).getHalf() == Bisected.Half.TOP;
+        }
+
         Location at(Location anchor) {
             return anchor.clone().add(x, y, z);
         }
@@ -88,7 +103,38 @@ public final class BuildSchematic {
             }
             result.add(new Step(pos.x(), cell.y, pos.z(), data, cost, count));
         }
-        return List.copyOf(result);
+        return groupPairs(result);
+    }
+
+    private record Position(int x, int y, int z) {}
+
+    // The scheduler advances over a whole pair at once, always paid half first.
+    private static List<Step> groupPairs(List<Step> steps) {
+        Map<Position, Step> halves = new HashMap<>();
+        for (var step : steps) {
+            if (step.secondary()) halves.put(new Position(step.x, step.y, step.z), step);
+        }
+        List<Step> ordered = new ArrayList<>(steps.size());
+        for (var first : steps) {
+            if (first.secondary()) continue;
+            ordered.add(first);
+            if (!first.paired()) continue;
+
+            Position other = new Position(first.x, first.y + 1, first.z);
+            if (first.data instanceof Bed bed) {
+                var face = bed.getFacing();
+                other = new Position(first.x + face.getModX(), first.y, first.z + face.getModZ());
+            }
+            Step second = halves.remove(other);
+            if (second == null || first.data.getMaterial() != second.data.getMaterial()
+                    || (first.data instanceof Bed bed && (!(second.data instanceof Bed head)
+                        || bed.getFacing() != head.getFacing()))) {
+                throw new IllegalArgumentException("Missing or mismatched half of " + first.data.getMaterial());
+            }
+            ordered.add(second);
+        }
+        if (!halves.isEmpty()) throw new IllegalArgumentException("Schematic contains an unpaired upper block or bed head.");
+        return List.copyOf(ordered);
     }
 
     static int costCount(BlockData data) {
@@ -97,6 +143,12 @@ public final class BuildSchematic {
                 && !(data instanceof Stairs || data instanceof TrapDoor)) {
             return 0;
         }
+        if (data instanceof Candle candle) return candle.getCandles();
+        if (data instanceof SeaPickle pickles) return pickles.getPickles();
+        if (data instanceof TurtleEgg eggs) return eggs.getEggs();
+        if (data instanceof FlowerBed flowers) return flowers.getFlowerAmount();
+        if (data instanceof LeafLitter leaves) return leaves.getSegmentAmount();
+        if (data instanceof Snow snow) return snow.getLayers();
         if (data instanceof Slab slab && slab.getType() == Slab.Type.DOUBLE) return 2;
         return 1;
     }

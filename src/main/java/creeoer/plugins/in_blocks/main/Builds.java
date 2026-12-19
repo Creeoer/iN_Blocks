@@ -78,7 +78,8 @@ final class Builds implements Listener {
                     boolean survival = data.getBoolean("survival");
                     var steps = plugin.schematics.load(name).plan(facing, survival);
                     int next = data.getInt("next", -1);
-                    if (next < 0 || next >= steps.size() || !fingerprint(steps).equals(data.getString("plan"))) {
+                    if (next < 0 || next >= steps.size() || steps.get(next).secondary()
+                            || !fingerprint(steps).equals(data.getString("plan"))) {
                         throw new IOException("Saved build no longer matches " + name + ". Restore its original schematic.");
                     }
                     jobs.put(UUID.fromString(id), new Job(name, anchor, facing, survival, steps,
@@ -212,22 +213,38 @@ final class Builds implements Listener {
         var clearance = new BuildClearance(plugin, p);
         for (int i = 0; i < budget; i++) {
             var step = job.steps.get(job.next);
-            Location at = step.at(job.anchor);
-            if (!clearance.allows(at, step.data().getMaterial()) || !at.getBlock().getType().isAir()) {
-                job.pause(p, "Check for obstacles, unloaded chunks or protected land near "
-                    + at.getBlockX() + ", " + at.getBlockY() + ", " + at.getBlockZ() + ".");
-                return;
+            int end = job.next + (step.paired() ? 2 : 1);
+            for (int j = job.next; j < end; j++) {
+                var part = job.steps.get(j);
+                Location at = part.at(job.anchor);
+                if (!clearance.allows(at, part.data().getMaterial()) || !at.getBlock().getType().isAir()) {
+                    job.pause(p, "Check for obstacles, unloaded chunks or protected land near "
+                        + at.getBlockX() + ", " + at.getBlockY() + ", " + at.getBlockZ() + ".");
+                    return;
+                }
             }
             ItemStack cost = step.count() == 0 ? null : new ItemStack(step.cost(), step.count());
             if (cost != null && !supplies.containsAtLeast(cost, step.count())) {
                 job.pause(p, "Put " + step.count() + " " + step.cost() + " in the build chest.");
                 return;
             }
-            at.getBlock().setBlockData(step.data(), false);
-            if (cost != null) supplies.removeItem(cost);
+            int written = job.next;
+            try {
+                for (; written < end; written++) {
+                    var part = job.steps.get(written);
+                    part.at(job.anchor).getBlock().setBlockData(part.data(), false);
+                }
+                if (cost != null) supplies.removeItem(cost);
+            } catch (RuntimeException | LinkageError failure) {
+                // Every target was air immediately before this synchronous batch.
+                while (written > job.next) {
+                    job.steps.get(--written).at(job.anchor).getBlock().setType(Material.AIR, false);
+                }
+                throw failure;
+            }
             job.waitReason = null;
             dirty = true;
-            job.next++;
+            job.next = end;
             if (job.next == job.steps.size()) {
                 jobs.remove(p.getUniqueId());
                 save();
