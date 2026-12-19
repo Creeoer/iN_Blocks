@@ -1,5 +1,6 @@
 package creeoer.plugins.in_blocks.main;
 
+import creeoer.plugins.in_blocks.events.iNPlaceEvent;
 import creeoer.plugins.in_blocks.objects.Lang;
 import org.bukkit.*;
 import org.bukkit.block.Block;
@@ -9,6 +10,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.inventory.*;
+import org.bukkit.plugin.PluginManager;
 import org.bukkit.scheduler.*;
 import org.junit.jupiter.api.*;
 
@@ -21,6 +23,7 @@ class PreviewTest {
     private final iN_Blocks plugin = mock(iN_Blocks.class);
     private final Server server = mock(Server.class);
     private final World world = mock(World.class);
+    private final PluginManager manager = mock(PluginManager.class);
     private final BlockData data = mock(BlockData.class);
     private final Material air = mock(Material.class);
     private final ItemStack held = mock(ItemStack.class);
@@ -31,9 +34,11 @@ class PreviewTest {
         Lang.setFile(new YamlConfiguration());
         when(air.isAir()).thenReturn(true);
         plugin.schematics = mock(SchematicManager.class);
+        plugin.builds = mock(Builds.class);
         plugin.regions = mock(RegionManager.class);
         when(plugin.regions.snapshot()).thenReturn(plugin.regions::allows);
         when(plugin.getServer()).thenReturn(server);
+        when(server.getPluginManager()).thenReturn(manager);
         var scheduler = mock(BukkitScheduler.class);
         when(server.getScheduler()).thenReturn(scheduler);
         var task = mock(BukkitTask.class);
@@ -83,15 +88,16 @@ class PreviewTest {
     }
 
     @Test
-    void playersCanRotateAndCancelIndependently() {
+    void playersKeepSeparatePlansAndRotateBeforeConfirmation() {
         Player first = preview(10);
         Player second = preview(20);
         assertTrue(previews.answer(first, "rotate"));
         verify(first).sendBlockChange(new Location(world, 9, 64, 1), data);
         assertTrue(previews.answer(second, "cancel"));
-        assertFalse(previews.answer(second, "cancel"));
-        assertTrue(previews.answer(first, "cancel"));
-        verify(held, never()).setAmount(anyInt());
+        assertFalse(previews.answer(second, "yes"));
+        assertTrue(previews.answer(first, "yes"));
+        verify(plugin.builds).start(eq(first), eq("tower"), eq(new Location(world, 10, 64, 1)),
+            eq(Facing.WEST), argThat(steps -> steps.getFirst().x() == -1 && steps.getFirst().z() == 0), eq(false));
     }
 
     @Test
@@ -130,6 +136,57 @@ class PreviewTest {
         when(plugin.regions.allows(p, new Location(world, 4, 64, 1), Material.STONE)).thenReturn(false);
         assertTrue(previews.answer(p, "rotate"));
         assertTrue(previews.answer(p, "cancel"));
+        assertFalse(previews.answer(p, "yes"));
+        verify(plugin.builds, never()).start(any(), any(), any(), any(), any(), anyBoolean());
         verify(held, never()).setAmount(anyInt());
+    }
+
+    @Test
+    void newClaimInBufferStopsConfirmation() {
+        Player p = preview(10);
+        when(plugin.regions.allows(p, new Location(world, 15, 64, 7), Material.STONE)).thenReturn(false);
+        assertTrue(previews.answer(p, "yes"));
+        verify(plugin.builds, never()).start(any(), any(), any(), any(), any(), anyBoolean());
+        verify(held, never()).setAmount(anyInt());
+    }
+
+    @Test
+    void permissionRevokedOnFarBlockBetweenPreviewAndConfirmation() {
+        Player p = preview(-8);
+        when(plugin.regions.allows(p, new Location(world, -8, 64, 2), Material.STONE)).thenReturn(false);
+        assertTrue(previews.answer(p, "yes"));
+        verify(plugin.builds, never()).start(any(), any(), any(), any(), any(), anyBoolean());
+        verify(held, never()).setAmount(anyInt());
+    }
+
+    @Test
+    void switchedItemCannotConfirm() {
+        Player p = preview(0);
+        when(p.getInventory().getItem(EquipmentSlot.HAND)).thenReturn(null);
+        assertTrue(previews.answer(p, "yes"));
+        verify(plugin.builds, never()).start(any(), any(), any(), any(), any(), anyBoolean());
+        verify(held, never()).setAmount(anyInt());
+    }
+
+    @Test
+    void eventCancellationConsumesNothing() {
+        Player p = preview(0);
+        doAnswer(call -> {
+            ((iNPlaceEvent) call.getArgument(0)).setCancelled(true);
+            return null;
+        }).when(manager).callEvent(any(iNPlaceEvent.class));
+        assertTrue(previews.answer(p, "yes"));
+        verify(plugin.builds, never()).start(any(), any(), any(), any(), any(), anyBoolean());
+        verify(held, never()).setAmount(anyInt());
+    }
+
+    @Test
+    void previewUsesConfiguredTimeAndDirectionText() {
+        var language = new YamlConfiguration();
+        language.set("messages.preview", "&a%d / %n");
+        language.set("directions.SOUTH", "South");
+        Lang.setFile(language);
+        Player player = preview(10);
+        verify(player).sendMessage("§aSouth / 10");
     }
 }
