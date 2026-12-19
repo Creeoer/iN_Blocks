@@ -1,6 +1,7 @@
 package creeoer.plugins.in_blocks.main;
 
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
+import org.bukkit.Location;
 import org.bukkit.block.data.BlockData;
 
 import java.util.*;
@@ -9,6 +10,12 @@ public final class BuildSchematic {
     record Cell(int x, int y, int z, BlockData data) {}
     public final int sizeX, sizeY, sizeZ;
     private final Clipboard region;
+    record Step(int x, int y, int z, BlockData data) {
+        Location at(Location anchor) {
+            return anchor.clone().add(x, y, z);
+        }
+    }
+
     private final String name;
     private final Facing author;
     private final int width, depth;
@@ -42,4 +49,16 @@ public final class BuildSchematic {
     }
 
     public String getName() { return name; }
+
+    List<Step> plan(Facing target) {
+        List<Step> result = new ArrayList<>(cells.size());
+        var rotation = author.rotationTo(target);
+        for (Cell cell : cells) {
+            var pos = author.offset(cell.x, cell.z, width, depth, target);
+            BlockData data = cell.data.clone();
+            data.rotate(rotation);
+            result.add(new Step(pos.x(), cell.y, pos.z(), data));
+        }
+        return List.copyOf(result);
+    }
 }
