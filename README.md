@@ -1,17 +1,18 @@
-# iN_Blocks 2.0
+# iN_Blocks 2.0.1 for Paper and Spigot
 
 Turn a WorldEdit clipboard into a build chest. Place the chest, preview the structure, then supply materials while it builds from the bottom up.
 
 ## Server setup
 
-Use Java 25. Install iN_Blocks and the Bukkit edition of WorldEdit in `plugins/`, then restart the server.
+Use the same iN_Blocks JAR on Paper and Spigot. Install it and the Bukkit edition of WorldEdit in `plugins/`, then restart the server. Choose the WorldEdit build that matches your server and Java version.
 
-| Server | WorldEdit | Status |
+| Minecraft on Paper or Spigot | Java | WorldEdit |
 | --- | --- | --- |
-| **Spigot 26.3** | [7.4.6](https://modrinth.com/plugin/worldedit/version/YFnqiUlL) | Primary target and minimum declared API version. |
-| [Spigot 26.4.1](https://www.spigotmc.org/threads/spigot-bungeecord-26-4-26-4-1.727464/) | [7.4.7 beta 1](https://modrinth.com/plugin/worldedit/version/zKJ4fmA9) | Forward compatibility target. WorldEdit lists 26.4. Spigot says 26.4.1 supersedes 26.4. |
+| **26.3** (recommended), 26.2, 26.1.2 | 25 | [7.4.6](https://modrinth.com/plugin/worldedit/version/YFnqiUlL) |
+| 1.21.4–1.21.11 | 21 | [7.4.2](https://modrinth.com/plugin/worldedit/version/p8T2aZ8U) |
+| 26.4.x (experimental) | 25 | [7.4.7 beta 1](https://modrinth.com/plugin/worldedit/version/zKJ4fmA9) |
 
-These are build and automated test targets. Test your actual plugin combination on a staging server before opening it to players. Bukkit's standard main-thread scheduler is required.
+Use [26.1.2](https://www.spigotmc.org/threads/spigot-bungeecord-26-1-26-1-1-26-1-2.718646/) if you're on the 26.1 line. Test your plugin combination on a staging server before opening it to players. Bukkit's standard main-thread scheduler is required. A schematic saved on a newer server can contain blocks or data that an older server cannot load.
 
 ## First build
 
@@ -82,8 +83,10 @@ Reissue old build items with `/in give`. Names and lore alone no longer authoriz
 
 ## Build and test
 
-Install a JDK 25 discoverable by Gradle. Run `.\gradlew.bat clean build` on Windows or `./gradlew clean build` on Linux and macOS. Output is `build/libs/iN_Blocks-2.0.0.jar`. The Gradle 9.9.4 wrapper verifies the distribution checksum. Spigot, WorldEdit 7.4.6 API and VaultAPI are compile-only. The JAR bundles ProtectionLib 1.8.1.
+Install a JDK 25 discoverable by Gradle. Run `.\gradlew.bat clean build` on Windows or `./gradlew clean build` on Linux and macOS. Output is `build/libs/iN_Blocks-2.0.1.jar`. The Gradle 9.9.4 wrapper verifies the distribution checksum. Spigot, WorldEdit and VaultAPI are compile-only. The JAR bundles ProtectionLib 1.8.1.
 
-The default build compiles once against Spigot 26.3, then runs the same tests against 26.3 (`test`) and 26.4.1 (`compatibilityTest`). Both tasks use the WorldEdit 7.4.6 API. To check a later Spigot API without changing the release target, run `.\gradlew.bat compatibilityTest "-PnewerMinecraft=26.4.1"` with the desired version.
+Gradle compiles Java 21 bytecode against Spigot 1.21.8 and WorldEdit 7.4.2. The minimum Bukkit API is 1.21.4. That version uses `PinkPetals` for survival costs. Later versions use `FlowerBed` and `LeafLitter`.
+
+Run `test` for a quick check on 1.21.8. The full build runs the same tests against Spigot APIs from 1.21.4 through 1.21.11 and 26.1 through 26.4.1, using the WorldEdit 7.4.6 API for 26.x. To check a later Spigot API without changing the release target, run `.\gradlew.bat compatibilityTest "-PnewerMinecraft=26.4.1"` with the desired version.
 
 Tests cover yaw boundaries, all 16 direction pairs, block-state rotation calls, cost rules, input validation, separate player previews, cancellation, item switching, protection denials and restart progress. The server objects are mocked. For an in-game check, use a rectangular hut with an offset door and stairs, try all four headings, compare the final build to the preview and repeat across a claim boundary as a non-owner. Verify a denied far corner consumes nothing and that revoking access mid-build stops the next write.

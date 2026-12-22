@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'creeoer.plugins'
-version = '2.0.0'
+version = '2.0.1'
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(25)
@@ -35,19 +35,15 @@ configurations {
     testImplementation.extendsFrom compileOnly
 }
 
-def minecraft = providers.gradleProperty('minecraft').getOrElse('26.3')
+def minimumMinecraft = '1.21.4'
+def compileMinecraft = '1.21.8'
 def newerMinecraft = providers.gradleProperty('newerMinecraft').getOrElse('26.4.1')
 
-// Run the baseline bytecode against the newer API without recompiling the plugin.
-def newerSpigotRuntime = configurations.resolvable('newerSpigotRuntime') {
-    extendsFrom(configurations.testImplementation, configurations.testRuntimeOnly)
-    resolutionStrategy.force "org.spigotmc:spigot-api:${newerMinecraft}-R0.1-SNAPSHOT"
-}
-
 dependencies {
-    compileOnly "org.spigotmc:spigot-api:${minecraft}-R0.1-SNAPSHOT"
+    // 1.21.5 introduced FlowerBed and LeafLitter. The 1.21.4 runtime uses PinkPetals.
+    compileOnly "org.spigotmc:spigot-api:${compileMinecraft}-R0.1-SNAPSHOT"
     for (module in ['core', 'bukkit']) {
-        compileOnly("com.sk89q.worldedit:worldedit-${module}:7.4.6") { transitive = false }
+        compileOnly("com.sk89q.worldedit:worldedit-${module}:7.4.2") { transitive = false }
     }
     compileOnly('com.github.MilkBowl:VaultAPI:1.7.1') { transitive = false }
     bundled('io.th0rgal:protectionlib:1.8.1') { transitive = false }
@@ -58,11 +54,16 @@ dependencies {
     testImplementation 'org.mockito:mockito-core:5.23.0'
 }
 
-tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.compilerArgs.add('-Xlint:deprecation') }
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+    options.compilerArgs.add('-Xlint:deprecation')
+}
 def pluginVersion = project.version
 processResources {
     inputs.property 'version', pluginVersion
-    filesMatching('plugin.yml') { expand(version: pluginVersion) }
+    inputs.property 'minecraft', minimumMinecraft
+    filesMatching('plugin.yml') { expand(version: pluginVersion, minecraft: minimumMinecraft) }
 }
 jar {
     from({ configurations.bundled.collect { zipTree(it) } }) {
@@ -71,12 +72,27 @@ jar {
 }
 test { useJUnitPlatform() }
 
-def compatibilityTest = tasks.register('compatibilityTest', Test) {
-    group = 'verification'
-    description = "Run the same tests against Spigot ${newerMinecraft}."
-    testClassesDirs = sourceSets.test.output.classesDirs
-    classpath = files(sourceSets.test.output, sourceSets.main.output, newerSpigotRuntime)
-    useJUnitPlatform()
-    shouldRunAfter test
+// The normal test task covers the compile API. Reuse its bytecode for the other releases.
+def targets = [minimumMinecraft, '1.21.5', '1.21.6', '1.21.7', '1.21.9', '1.21.10', '1.21.11',
+               '26.1', '26.1.1', '26.1.2', '26.2', '26.3', '26.4', newerMinecraft]
+targets.unique().each { target ->
+    def job = target == newerMinecraft ? 'compatibilityTest' : "testSpigot${target.replace('.', '_')}"
+    def runtime = configurations.resolvable("${job}Runtime") {
+        extendsFrom(configurations.testImplementation, configurations.testRuntimeOnly)
+        def revision = target == '1.21.11' ? 'R0.2' : 'R0.1'
+        resolutionStrategy.force "org.spigotmc:spigot-api:${target}-${revision}-SNAPSHOT"
+        if (target.startsWith('26.')) {
+            resolutionStrategy.force 'com.sk89q.worldedit:worldedit-bukkit:7.4.6',
+                                     'com.sk89q.worldedit:worldedit-core:7.4.6'
+        }
+    }
+    def apiTest = tasks.register(job, Test) {
+        group = 'verification'
+        description = "Run the same tests against Spigot ${target}."
+        testClassesDirs = sourceSets.test.output.classesDirs
+        classpath = files(sourceSets.test.output, sourceSets.main.output, runtime)
+        useJUnitPlatform()
+        shouldRunAfter test
+    }
+    check { dependsOn apiTest }
 }
-check { dependsOn compatibilityTest }

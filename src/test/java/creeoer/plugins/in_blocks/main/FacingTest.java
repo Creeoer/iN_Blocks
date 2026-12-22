@@ -72,6 +72,22 @@ class FacingTest {
     }
 
     @Test
+    void stackedPlantsCostOneItemPerFlowerOrSegment() {
+        var petals = mock(PinkPetals.class);
+        when(petals.getFlowerAmount()).thenReturn(4);
+        assertEquals(4, BuildSchematic.costCount(petals));
+
+        if (org.bukkit.Material.getMaterial("LEAF_LITTER") != null) {
+            var flowers = mock(FlowerBed.class);
+            when(flowers.getFlowerAmount()).thenReturn(2);
+            assertEquals(2, BuildSchematic.costCount(flowers));
+            var leaves = mock(LeafLitter.class);
+            when(leaves.getSegmentAmount()).thenReturn(3);
+            assertEquals(3, BuildSchematic.costCount(leaves));
+        }
+    }
+
+    @Test
     void multiBlockCosts() {
         var door = mock(Door.class);
         when(door.getHalf()).thenReturn(Door.Half.TOP, Door.Half.BOTTOM);

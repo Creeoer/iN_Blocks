@@ -10,6 +10,7 @@ import org.bukkit.block.data.type.Bed;
 import org.bukkit.block.data.type.Candle;
 import org.bukkit.block.data.type.FlowerBed;
 import org.bukkit.block.data.type.LeafLitter;
+import org.bukkit.block.data.type.PinkPetals;
 import org.bukkit.block.data.type.SeaPickle;
 import org.bukkit.block.data.type.Slab;
 import org.bukkit.block.data.type.Snow;
@@ -138,6 +139,20 @@ public final class BuildSchematic {
         return List.copyOf(ordered);
     }
 
+    // In 1.21.4 only pink petals existed. Resolve the newer interfaces once,
+    // before checking any block, so old servers never execute those instanceof checks.
+    private static final boolean HAS_FLOWER_BEDS = hasFlowerBeds();
+
+    private static boolean hasFlowerBeds() {
+        try {
+            Class.forName("org.bukkit.block.data.type.FlowerBed");
+            Class.forName("org.bukkit.block.data.type.LeafLitter");
+            return true;
+        } catch (ClassNotFoundException absent) {
+            return false;
+        }
+    }
+
     static int costCount(BlockData data) {
         if (data instanceof Bed bed && bed.getPart() == Bed.Part.HEAD) return 0;
         if (data instanceof Bisected half && half.getHalf() == Bisected.Half.TOP
@@ -147,8 +162,12 @@ public final class BuildSchematic {
         if (data instanceof Candle candle) return candle.getCandles();
         if (data instanceof SeaPickle pickles) return pickles.getPickles();
         if (data instanceof TurtleEgg eggs) return eggs.getEggs();
-        if (data instanceof FlowerBed flowers) return flowers.getFlowerAmount();
-        if (data instanceof LeafLitter leaves) return leaves.getSegmentAmount();
+        if (HAS_FLOWER_BEDS) {
+            if (data instanceof FlowerBed flowers) return flowers.getFlowerAmount();
+            if (data instanceof LeafLitter leaves) return leaves.getSegmentAmount();
+        } else if (data instanceof PinkPetals petals) {
+            return petals.getFlowerAmount();
+        }
         if (data instanceof Snow snow) return snow.getLayers();
         if (data instanceof Slab slab && slab.getType() == Slab.Type.DOUBLE) return 2;
         return 1;

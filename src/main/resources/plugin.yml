@@ -1,6 +1,6 @@
 name: iN_Blocks
 version: '${version}'
-api-version: '26.3'
+api-version: '${minecraft}'
 main: creeoer.plugins.in_blocks.main.iN_Blocks
 author: Creeoer
 depend: [WorldEdit]
