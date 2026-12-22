@@ -34,6 +34,10 @@ Drop trusted `.schem` or legacy `.schematic` files into `plugins/iN_Blocks/schem
 
 New imports default to north. Stand outside the original build facing its entrance and run `/in setdirection cabin`, or specify the direction you were looking, e.g. `/in setdirection cabin south`. This changes future placements. Previously issued 2.0 chests still work. Confirmed builds keep their orientation through restarts and refunds.
 
+If you only have the file, stand in a clear space and use `/in preview cabin`. Use `/in rotate` until the entrance faces you, then save the displayed orientation with `/in setdirection cabin`. An explicit direction always takes priority. Use `/in cancel` or let the preview expire to discard it. This preview is visible only to you. It cannot start a build, even if you hold a chest. Placing a real chest still gives players their normal preview without requiring `in.preview`.
+
+Use `/in info cabin` for the filename, width, height, depth, non-air block count, saved direction and survival costs. Use `/in info cabin 2` for the next ten materials. `/in list` also shows ten entries per page. Press Tab for commands and arguments. Per-schematic permissions apply to the list, preview, info and direction commands as well as placement.
+
 ## Permissions and shops
 
 | Command or action | Permission |
@@ -41,13 +45,17 @@ New imports default to north. Stand outside the original build facing its entran
 | `/in create <name> [clipboard/selection]` | `in.create` |
 | `/in setdirection <name> [north/south/east/west]` | `in.setdirection` |
 | `/in give <player> <name> [1-64]` | `in.give` |
-| `/in list` | `in.list` |
+| `/in preview <name>` | `in.preview` |
+| `/in info <name> [page]` | `in.info` |
+| `/in list [page]` | `in.list` |
 | `/in delete <name>` | `in.remove` |
 | `/in reload` | `in.reload` |
 | Create or buy from a sign | `in.sign.define` or `in.sign.use` |
 | Place a name listed in `Options.permissions` | `in.<name>` |
 
 These permissions default to operators. Only trusted staff should have create, give, remove or sign definition permissions. For shops, install Vault and an economy provider, leave `Options.economy-enabled` enabled (the 1.6 default), and put `[iN_Blocks]`, a nonnegative integer price and the schematic name on the first three lines of the front of a sign. Only the front is clickable for purchases. Buyers must have permission to place the schematic. Disabling the economy leaves sign edits and clicks alone.
+
+Keep permission-restricted schematic names distinct from command permissions. For example, naming a restricted schematic `preview` would reuse `in.preview`.
 
 ## Messages and colors
 
