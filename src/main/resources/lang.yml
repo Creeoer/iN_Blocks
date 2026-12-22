@@ -7,9 +7,14 @@ prefix: ''
 # An empty message disables that chat notification.
 messages:
   # Commands
-  commands: '&c/in create <name> | give <player> <name> [1-64] | delete <name> | list | reload | rotate | yes | cancel'
+  commands: '&c/in create <name> [clipboard|selection] | setdirection <name> [north|south|east|west] | give <player> <name> [1-64] | delete <name> | list | reload | rotate | yes | cancel'
   syntax-error: '&cIncorrect syntax.'
-  create-usage: '&bUsage: /in create <name>'
+  create-usage: '&bUsage: /in create <name> [clipboard|selection]'
+  direction-usage: '&bUsage: /in setdirection <name> [north|south|east|west]'
+  invalid-direction: '&cValid directions are north, south, east and west.'
+  direction-saved: '&bSet the direction of %s to %d.'
+  no-selection: '&cMake a WorldEdit selection or use //copy first.'
+  unavailable: '&cSelect blocks in loaded chunks within the world height limit.'
   delete-usage: '&bUsage: /in delete <name>'
   give-usage: '&bUsage: /in give <player> <name> [1-64]'
   no-perm: '&cYou do not have permission.'

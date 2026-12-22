@@ -39,6 +39,24 @@ class LangTest {
     }
 
     @Test
+    void explicitDirectionAcceptsMixedCaseAndRejectsInvalidInput() throws Exception {
+        var plugin = mock(iN_Blocks.class);
+        plugin.schematics = mock(SchematicManager.class);
+        var sender = mock(CommandSender.class);
+        var commands = new Commands(plugin);
+        var args = new String[]{"setdirection", "hut", "weST"};
+        commands.onCommand(sender, null, "in", args);
+        verify(sender).sendMessage(Lang.NO_PERM.format());
+        when(sender.hasPermission("in.setdirection")).thenReturn(true);
+        commands.onCommand(sender, null, "in", args);
+        verify(plugin.schematics).setDirection("hut", Facing.WEST);
+        args[2] = "up";
+        commands.onCommand(sender, null, "in", args);
+        verify(sender).sendMessage(Lang.INVALID_DIRECTION.format());
+        verifyNoMoreInteractions(plugin.schematics);
+    }
+
+    @Test
     void prefixResetsFormattingAndValuesAreSubstitutedLiterallyOnce() {
         language.set("prefix", "&8[&bBlocks&8] ");
         language.set("messages.give", "&l%p %s %n %s&r");

@@ -9,10 +9,12 @@ softdepend: [Vault, WorldGuard, FactionsUUID, Factions, SaberFactions, Towny, Gr
 commands:
   in:
     description: Manage schematics and confirm builds
-    usage: "/in create <name> | give <player> <name> [1-64] | delete <name> | list | reload | rotate | yes | cancel"
+    usage: "/in create <name> [clipboard|selection] | setdirection <name> [north|south|east|west] | give <player> <name> [1-64] | delete <name> | list | reload | rotate | yes | cancel"
 
 permissions:
   in.create:
+    default: op
+  in.setdirection:
     default: op
   in.give:
     default: op

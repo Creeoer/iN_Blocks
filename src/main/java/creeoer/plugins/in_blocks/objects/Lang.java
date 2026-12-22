@@ -14,6 +14,8 @@ import java.util.regex.Pattern;
 public enum Lang {
     COMMANDS("commands"), SYNTAX("syntax-error"),
     CREATE_USAGE("create-usage"), DELETE_USAGE("delete-usage"), GIVE_USAGE("give-usage"),
+    DIRECTION_USAGE("direction-usage"), INVALID_DIRECTION("invalid-direction"),
+    DIRECTION_SAVED("direction-saved", "sd"), NO_SELECTION("no-selection"), UNAVAILABLE("unavailable"),
     NO_PERM("no-perm"), CONSOLE("console"),
     CREATE("create", "sd"), DELETE("delete", "s"), GIVE("give", "nsp"),
     LIST("list", "l"), LIST_EMPTY("list-empty"), INVALID_AMOUNT("invalid-amount"),
@@ -71,12 +73,13 @@ public enum Lang {
 
     // Preserve translations, explicit colors and intentionally empty strings.
     public static void upgrade(FileConfiguration file) {
+        boolean legacy = !file.contains("prefix") && !file.contains("items.label");
         for (String key : DEFAULTS.getKeys(true)) {
             if (DEFAULTS.isConfigurationSection(key)) continue;
             String original = DEFAULTS.getString(key);
             if (!file.contains(key) || isOutdatedDefault(key, file.getString(key))) {
                 file.set(key, original);
-            } else if (key.startsWith("messages.")) {
+            } else if (legacy && key.startsWith("messages.")) {
                 String value = file.getString(key, "");
                 if (!value.isEmpty() && !color(value).startsWith("§")) {
                     file.set(key, original.substring(0, 2) + value);
@@ -86,7 +89,9 @@ public enum Lang {
     }
 
     private static boolean isOutdatedDefault(String key, String value) {
-        if (key.equals(COMMANDS.path)) return "Commands: /in [give/create/delete]".equals(value);
+        if (key.equals(CREATE_USAGE.path)) return "&bUsage: /in create <name>".equals(value);
+        if (key.equals(COMMANDS.path)) return "Commands: /in [give/create/delete]".equals(value)
+            || "&c/in create <name> | give <player> <name> [1-64] | delete <name> | list | reload | rotate | yes | cancel".equals(value);
         if (!key.equals(PREVIEW.path)) return false;
         return "Now in preview mode! Type yes in %n seconds to place or anything else to cancel!".equals(value)
             || "Keep the chest in hand. Type yes, rotate or cancel within %n seconds.".equals(value);

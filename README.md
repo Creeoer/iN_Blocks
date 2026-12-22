@@ -16,8 +16,8 @@ Use [26.1.2](https://www.spigotmc.org/threads/spigot-bungeecord-26-1-26-1-1-26-1
 
 ## First build
 
-1. Select an asymmetric structure with WorldEdit and run `//copy`. Include only the desired blocks. Leave out the ground if the structure will sit on top of existing terrain.
-2. Look at its entrance from outside, then run `/in create cabin`. Your view direction at creation is the reference. WorldEdit clipboard rotations and flips are applied on save.
+1. Select a structure with WorldEdit. Include only the desired blocks. Leave out the ground if the structure will sit on top of existing terrain.
+2. Look at its entrance from outside, then run `/in create cabin`. Your view direction at creation is the reference. An existing WorldEdit clipboard takes priority, including `//copy`, `//rotate` and `//flip`. With an empty clipboard, the current selection is saved directly. Use `/in create cabin selection` to ignore a stale clipboard, or `/in create cabin clipboard` to require a copy. Direct selection requires `worldedit.clipboard.copy` and loaded chunks.
 3. Run `/in give YourName cabin`. Look in the direction the building should extend and place the chest on a clear, level site. The bottom layer is at chest height. The near edge of the bounding box starts one block ahead of the chest. Even widths put the extra column on your right.
 4. Use `/in rotate` to turn the preview clockwise by 90 degrees around the chest. Keep the item in the same hand and use `/in yes` or `/in cancel`. During preview the chat replies `yes`, `rotate`, `no` and `cancel` work too. Changing worlds, disconnecting or timing out clears the preview.
 5. With `Options.survival-mode` enabled, put plain materials into the build chest. The item lore lists totals. The build pauses for missing supplies, obstacles, lost permissions or unloaded chunks. Set survival mode to false to build without supplies.
@@ -28,11 +28,18 @@ Each player can have one build. Leaving pauses construction. Rejoining the same 
 
 Build chests are tied to the source layout. Reissue earlier unversioned items and items for changed builds with /in give.
 
+## Importing schematics and correcting direction
+
+Drop trusted `.schem` or legacy `.schematic` files into `plugins/iN_Blocks/schematics/` and run `/in list`. No reload or separate import command is needed. Use unique names with 1 to 64 letters (A-Z, a-z), digits, underscores or hyphens. Use the exact file name without its extension in commands.
+
+New imports default to north. Stand outside the original build facing its entrance and run `/in setdirection cabin`, or specify the direction you were looking, e.g. `/in setdirection cabin south`. This changes future placements. Previously issued 2.0 chests still work. Confirmed builds keep their orientation through restarts and refunds.
+
 ## Permissions and shops
 
 | Command or action | Permission |
 | --- | --- |
-| `/in create <name>` | `in.create` |
+| `/in create <name> [clipboard/selection]` | `in.create` |
+| `/in setdirection <name> [north/south/east/west]` | `in.setdirection` |
 | `/in give <player> <name> [1-64]` | `in.give` |
 | `/in list` | `in.list` |
 | `/in delete <name>` | `in.remove` |
