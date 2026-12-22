@@ -96,7 +96,7 @@ class PreviewTest {
         assertTrue(previews.answer(second, "cancel"));
         assertFalse(previews.answer(second, "yes"));
         assertTrue(previews.answer(first, "yes"));
-        verify(plugin.builds).start(eq(first), eq("tower"), eq(new Location(world, 10, 64, 1)),
+        verify(plugin.builds).start(eq(first), argThat(s -> s.getName().equals("tower")), eq(new Location(world, 10, 64, 1)),
             eq(Facing.WEST), argThat(steps -> steps.getFirst().x() == -1 && steps.getFirst().z() == 0), eq(false));
     }
 

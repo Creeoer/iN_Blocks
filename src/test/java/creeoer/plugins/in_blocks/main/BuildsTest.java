@@ -115,7 +115,7 @@ class BuildsTest {
     @Test
     void restartResumesRotatedPlanWithoutReplayingOrBypassingNewClaim() throws Exception {
         var builds = new Builds(plugin);
-        assertTrue(builds.start(player, "hut", anchor, Facing.EAST, schematic.plan(Facing.EAST, false), false));
+        assertTrue(builds.start(player, schematic, anchor, Facing.EAST, schematic.plan(Facing.EAST, false), false));
         builds.tick();
         verify(bottom).setBlockData(data, false);
         assertTrue(builds.save());
@@ -138,9 +138,23 @@ class BuildsTest {
     }
 
     @Test
+    void directionChangesPreserveIssuedItemsAndPinnedPlansAcrossRestart() throws Exception {
+        var corrected = schematic.withDirection(Facing.WEST);
+        assertEquals(schematic.revision(), corrected.revision());
+        var builds = new Builds(plugin);
+        var steps = corrected.plan(Facing.EAST, false);
+        assertTrue(builds.start(player, corrected, anchor, Facing.EAST, steps, false));
+        when(plugin.schematics.load("hut")).thenReturn(schematic.withDirection(Facing.SOUTH));
+        clearInvocations(data);
+        var resumed = new Builds(plugin);
+        verify(data, atLeastOnce()).rotate(Facing.WEST.rotationTo(Facing.EAST));
+        assertTrue(resumed.cancel(player));
+    }
+
+    @Test
     void failedLastCancellationRetriesEvenWhileIdle() throws Exception {
         var builds = new Builds(plugin);
-        assertTrue(builds.start(player, "hut", anchor, Facing.EAST, schematic.plan(Facing.EAST, false), false));
+        assertTrue(builds.start(player, schematic, anchor, Facing.EAST, schematic.plan(Facing.EAST, false), false));
         try (var files = mockStatic(SchematicManager.class)) {
             files.when(() -> SchematicManager.save(any(), any())).thenThrow(new java.io.IOException("full disk"));
             assertTrue(builds.cancel(player));
@@ -153,17 +167,19 @@ class BuildsTest {
     @Test
     void oneMissingPlanIsPreservedWhileOtherPlayersCanStartAndSave() throws Exception {
         var builds = new Builds(plugin);
-        assertTrue(builds.start(player, "hut", anchor, Facing.EAST, schematic.plan(Facing.EAST, false), false));
+        assertTrue(builds.start(player, schematic, anchor, Facing.EAST, schematic.plan(Facing.EAST, false), false));
         when(plugin.schematics.load("hut")).thenThrow(new java.io.IOException("missing"));
         var resumed = new Builds(plugin);
         assertTrue(resumed.has(player));
         assertTrue(resumed.uses("hut"));
-        assertFalse(resumed.start(player, "other", anchor, Facing.EAST, schematic.plan(Facing.EAST, false), false));
+        var otherPlan = new BuildSchematic("other", Facing.NORTH, 1, 1,
+            List.of(new BuildSchematic.Cell(0, 0, 0, data)));
+        assertFalse(resumed.start(player, otherPlan, anchor, Facing.EAST, otherPlan.plan(Facing.EAST, false), false));
         var other = mock(Player.class);
         when(other.getUniqueId()).thenReturn(UUID.randomUUID());
         var another = anchor.clone().add(10, 0, 0);
         when(world.getBlockAt(another)).thenReturn(base);
-        assertTrue(resumed.start(other, "other", another, Facing.EAST, schematic.plan(Facing.EAST, false), false));
+        assertTrue(resumed.start(other, otherPlan, another, Facing.EAST, otherPlan.plan(Facing.EAST, false), false));
         assertTrue(resumed.cancel(other));
         doReturn(schematic).when(plugin.schematics).load("hut");
         var repaired = new Builds(plugin);
@@ -199,7 +215,7 @@ class BuildsTest {
         when(world.getBlockAt(firstAt)).thenReturn(bottom);
         when(world.getBlockAt(lastAt)).thenReturn(top);
         var builds = new Builds(plugin);
-        assertTrue(builds.start(player, "hut", anchor, Facing.WEST, steps, true));
+        assertTrue(builds.start(player, schematic, anchor, Facing.WEST, steps, true));
         try (var items = mockConstruction(ItemStack.class)) {
             builds.tick();
             verify(bottom, never()).setBlockData(any(), anyBoolean());
@@ -226,7 +242,7 @@ class BuildsTest {
         var builds = new Builds(plugin);
         var steps = List.of(new BuildSchematic.Step(1, 0, 0, data, Material.STONE, 1),
             new BuildSchematic.Step(1, 1, 0, data, Material.STONE, 1));
-        assertTrue(builds.start(player, "hut", anchor, Facing.EAST, steps, true));
+        assertTrue(builds.start(player, schematic, anchor, Facing.EAST, steps, true));
         try (var items = mockConstruction(ItemStack.class)) {
             builds.tick();
             verify(bottom, never()).setBlockData(any(), anyBoolean());
@@ -266,7 +282,7 @@ class BuildsTest {
         when(cost.getMaxStackSize()).thenReturn(64);
         when(data.getPlacementMaterial()).thenReturn(cost);
         var builds = new Builds(plugin);
-        assertTrue(builds.start(player, "hut", anchor, Facing.EAST, schematic.plan(Facing.EAST, true), true));
+        assertTrue(builds.start(player, schematic, anchor, Facing.EAST, schematic.plan(Facing.EAST, true), true));
         try (var items = mockConstruction(ItemStack.class)) {
             builds.tick();
             verify(bottom).setBlockData(data, false);
@@ -292,7 +308,7 @@ class BuildsTest {
     @Test
     void changedBlockClaimOrOtherPlayerCannotTriggerRefund() throws Exception {
         var builds = new Builds(plugin);
-        assertTrue(builds.start(player, "hut", anchor, Facing.EAST, schematic.plan(Facing.EAST, false), false));
+        assertTrue(builds.start(player, schematic, anchor, Facing.EAST, schematic.plan(Facing.EAST, false), false));
         builds.tick();
         var other = mock(Player.class);
         when(other.getUniqueId()).thenReturn(UUID.randomUUID());
@@ -330,7 +346,7 @@ class BuildsTest {
         when(inventory.addItem(token)).thenReturn(dropped);
         when(player.getLocation()).thenReturn(anchor);
         var builds = new Builds(plugin);
-        assertTrue(builds.start(player, "hut", anchor, Facing.EAST, schematic.plan(Facing.EAST, false), false));
+        assertTrue(builds.start(player, schematic, anchor, Facing.EAST, schematic.plan(Facing.EAST, false), false));
         try (var files = mockStatic(SchematicManager.class)) {
             files.when(() -> SchematicManager.save(any(), any())).thenThrow(new java.io.IOException("full disk"));
             builds.protect(breaking(player));

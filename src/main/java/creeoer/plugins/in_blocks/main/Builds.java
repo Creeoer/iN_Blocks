@@ -36,7 +36,7 @@ final class Builds implements Listener {
     private static final class Job {
         final String name, token, planHash;
         final Location anchor;
-        final Facing facing;
+        final Facing facing, sourceFacing;
         final boolean survival;
         final long started;
         final List<BuildSchematic.Step> steps;
@@ -44,11 +44,12 @@ final class Builds implements Listener {
         int next, credit;
         String waitReason;
 
-        Job(String name, Location anchor, Facing facing, boolean survival, List<BuildSchematic.Step> steps,
+        Job(String name, Location anchor, Facing facing, Facing sourceFacing, boolean survival, List<BuildSchematic.Step> steps,
                 String token, long started, int next) {
             this.name = name;
             this.anchor = anchor;
             this.facing = facing;
+            this.sourceFacing = sourceFacing;
             this.survival = survival;
             this.steps = steps;
             this.planHash = fingerprint(steps);
@@ -79,13 +80,16 @@ final class Builds implements Listener {
                     var facing = Facing.valueOf(data.getString("facing"));
                     var anchor = Objects.requireNonNull(data.getLocation("anchor"));
                     boolean survival = data.getBoolean("survival");
-                    var steps = plugin.schematics.load(name).plan(facing, survival);
+                    var source = plugin.schematics.load(name);
+                    // 2.0.0 jobs always used the original direction.
+                    var sourceFacing = Facing.valueOf(data.getString("source-facing", source.originalDirection().name()));
+                    var steps = source.withDirection(sourceFacing).plan(facing, survival);
                     int next = data.getInt("next", -1);
                     if (next < 0 || next >= steps.size() || steps.get(next).secondary()
                             || !fingerprint(steps).equals(data.getString("plan"))) {
                         throw new IOException("Saved build no longer matches " + name + ". Restore its original schematic.");
                     }
-                    var job = new Job(name, anchor, facing, survival, steps,
+                    var job = new Job(name, anchor, facing, sourceFacing, survival, steps,
                         Objects.requireNonNull(data.getString("token")), data.getLong("started"), next);
                     var air = data.getConfigurationSection("air");
                     if (air != null) {
@@ -126,6 +130,7 @@ final class Builds implements Listener {
             data.set("name", job.name);
             data.set("anchor", job.anchor);
             data.set("facing", job.facing.name());
+            data.set("source-facing", job.sourceFacing.name());
             data.set("survival", job.survival);
             data.set("token", job.token);
             data.set("started", job.started);
@@ -143,9 +148,11 @@ final class Builds implements Listener {
         }
     }
 
-    boolean start(Player p, String name, Location anchor, Facing facing, List<BuildSchematic.Step> steps, boolean survival) {
+    boolean start(Player p, BuildSchematic source, Location anchor, Facing facing,
+                  List<BuildSchematic.Step> steps, boolean survival) {
         if (has(p)) return false;
-        var job = new Job(name, anchor, facing, survival, steps, UUID.randomUUID().toString(),
+        var job = new Job(source.getName(), anchor, facing, source.direction(), survival, steps,
+            UUID.randomUUID().toString(),
             System.currentTimeMillis(), 0);
         var block = anchor.getBlock();
         rememberAir(job, -1, block.getType());
@@ -369,7 +376,7 @@ final class Builds implements Listener {
         }
 
         var source = plugin.schematics.load(job.name);
-        if (!job.planHash.equals(fingerprint(source.plan(job.facing, job.survival)))) {
+        if (!job.planHash.equals(fingerprint(source.withDirection(job.sourceFacing).plan(job.facing, job.survival)))) {
             Lang.ROLLBACK_CHANGED.send(player);
             return;
         }

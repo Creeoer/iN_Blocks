@@ -132,7 +132,7 @@ final class Previews implements Listener {
                 Lang.BAD_PLACE.send(p);
                 return true;
             }
-            if (plugin.builds.start(p, name, anchor, preview.facing, preview.steps, preview.survival)) {
+            if (plugin.builds.start(p, preview.schematic, anchor, preview.facing, preview.steps, preview.survival)) {
                 held.setAmount(held.getAmount() - 1);
                 p.getInventory().setItem(preview.hand, held.getAmount() == 0 ? null : held);
                 Lang.SUCCESS_PLACE.send(p);
