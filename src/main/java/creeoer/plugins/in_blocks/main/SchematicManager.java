@@ -90,6 +90,10 @@ final class SchematicManager {
         return legacy ? facing.turn(2) : facing;
     }
 
+    String filename(String name) throws IOException {
+        return file(name).getFileName().toString();
+    }
+
     BuildSchematic load(String name) throws IOException {
         Path path = file(name);
         var format = ClipboardFormats.findByPath(path);

@@ -88,6 +88,42 @@ class PreviewTest {
     }
 
     @Test
+    void displayOnlyPreviewCanSaveRotationButCanNeverStartConstruction() throws Exception {
+        var player = mock(Player.class);
+        when(player.getUniqueId()).thenReturn(UUID.randomUUID());
+        when(player.getLocation()).thenReturn(new Location(world, 1.5, 65, 0.5));
+        when(player.getWorld()).thenReturn(world);
+        when(player.hasPermission("in.preview")).thenReturn(true);
+        plugin.previews = previews;
+        var commands = new Commands(plugin);
+        commands.onCommand(player, null, "in", new String[]{"preview", "tower"});
+        verify(player).sendBlockChange(new Location(world, 1, 65, 1), data);
+        assertTrue(previews.answer(player, "yes"));
+        verify(player).sendMessage(Lang.DISPLAY_ONLY.format());
+        verify(player, never()).getInventory();
+        verify(plugin.builds, never()).start(any(), any(), any(), any(), any(), anyBoolean());
+        assertTrue(previews.answer(player, "rotate"));
+        commands.onCommand(player, null, "in", new String[]{"setdirection", "tower"});
+        verify(plugin.schematics, never()).setDirection(any(), any());
+        when(player.hasPermission("in.setdirection")).thenReturn(true);
+        commands.onCommand(player, null, "in", new String[]{"setdirection", "tower"});
+        verify(plugin.schematics).setDirection("tower", Facing.WEST);
+        assertFalse(previews.uses("tower"));
+    }
+
+    @Test
+    void savingAnExplicitDirectionLeavesChestPreviewIntact() throws Exception {
+        var player = preview(10);
+        plugin.previews = previews;
+        when(player.hasPermission("in.setdirection")).thenReturn(true);
+        new Commands(plugin).onCommand(player, null, "in", new String[]{"setdirection", "tower", "east"});
+        verify(plugin.schematics).setDirection("tower", Facing.EAST);
+        assertTrue(previews.answer(player, "yes"));
+        verify(plugin.builds).start(eq(player), argThat(s -> s.direction() == Facing.NORTH),
+            any(), eq(Facing.SOUTH), any(), anyBoolean());
+    }
+
+    @Test
     void playersKeepSeparatePlansAndRotateBeforeConfirmation() {
         Player first = preview(10);
         Player second = preview(20);

@@ -77,6 +77,7 @@ public final class BuildSchematic {
         author = direction;
     }
 
+    int blockCount() { return cells.size(); }
     Facing direction() { return author; }
     Facing originalDirection() { return original; }
 

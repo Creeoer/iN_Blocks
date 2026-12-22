@@ -3,11 +3,12 @@
 prefix: ''
 
 # %s = schematic, %d = direction, %p = player, %n = count or seconds
-# %m = material, %x/%y/%z = coordinates, %l = list of schematics
+# %m = material, %x/%y/%z = coordinates or dimensions, %l = schematic list
+# %n/%t = current page / total pages
 # An empty message disables that chat notification.
 messages:
   # Commands
-  commands: '&c/in create <name> [clipboard|selection] | setdirection <name> [north|south|east|west] | give <player> <name> [1-64] | delete <name> | list | reload | rotate | yes | cancel'
+  commands: '&c/in create <name> [clipboard|selection] | setdirection <name> [north|south|east|west] | give <player> <name> [1-64] | delete <name> | preview <name> | info <name> [page] | list [page] | reload | rotate | yes | cancel'
   syntax-error: '&cIncorrect syntax.'
   create-usage: '&bUsage: /in create <name> [clipboard|selection]'
   direction-usage: '&bUsage: /in setdirection <name> [north|south|east|west]'
@@ -23,6 +24,15 @@ messages:
   delete: '&bDeleted %s.'
   give: '&bGave %p %s x%n.'
   list: '&e%l'
+  list-usage: '&bUsage: /in list [page]'
+  page: '&bPage %n of %t'
+  invalid-page: '&cUse a page number from 1 to %t.'
+  preview-usage: '&bUsage: /in preview <name>'
+  display: '&aPreviewing %s facing %d for %n seconds. Use /in rotate or /in cancel.'
+  display-only: '&cThis is a preview only. Place a build chest to start construction.'
+  info-usage: '&bUsage: /in info <name> [page]'
+  info: '&b%s &7| &e%x x %y x %z &7| &e%n blocks &7| &e%d'
+  info-material: '&6%n %m'
   list-empty: '&cNo schematics.'
   invalid-amount: '&cAmount must be 1 to 64.'
   offline: '&cPlayer %p is offline.'
