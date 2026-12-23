@@ -7,6 +7,7 @@ import com.sk89q.worldedit.extent.clipboard.BlockArrayClipboard;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.extent.clipboard.io.BuiltInClipboardFormat;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
+import com.sk89q.worldedit.function.operation.ForwardExtentCopy;
 import com.sk89q.worldedit.function.operation.Operations;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.regions.CuboidRegion;
@@ -93,7 +94,9 @@ final class SchematicManager {
         Path path = file(name);
         var format = ClipboardFormats.findByPath(path);
         if (format == null) throw new IOException("Unknown schematic format: " + name);
-        var facing = direction(directions().getString("Schematics." + name), path.toString().endsWith(".schematic"));
+        var yaml = directions();
+        var facing = direction(yaml.getString("Schematics." + name), path.toString().endsWith(".schematic"));
+        var override = yaml.getString("Directions." + name);
         try (var input = new BufferedInputStream(Files.newInputStream(path));
              var reader = format.getReader(input)) {
             Clipboard clipboard = reader.read();
@@ -107,7 +110,8 @@ final class SchematicManager {
                 var local = point.subtract(min);
                 cells.add(new BuildSchematic.Cell(local.x(), local.y(), local.z(), BukkitAdapter.adapt(state)));
             }
-            return new BuildSchematic(name, facing, size.x(), size.z(), cells, clipboard);
+            var schematic = new BuildSchematic(name, facing, size.x(), size.z(), cells, clipboard);
+            return override == null ? schematic : schematic.withDirection(direction(override, false));
         }
     }
 
@@ -142,14 +146,65 @@ final class SchematicManager {
         return result;
     }
 
-    void create(Player player, String name) throws IOException, WorldEditException {
+    void setDirection(String name, Facing facing) throws IOException {
+        file(name);
+        var yaml = directions();
+        // Preserve the original Schematics entry used by 2.0.0 items and jobs.
+        yaml.set("Directions." + name, facing.name());
+        save(yaml, index);
+    }
+
+    enum Source { AUTO, CLIPBOARD, SELECTION }
+
+    private Clipboard capture(Player player, Source source) throws WorldEditException {
+        var actor = BukkitAdapter.adapt(player);
+        var session = WorldEdit.getInstance().getSessionManager().get(actor);
+        if (source != Source.SELECTION) {
+            try {
+                return transformed(session.getClipboard());
+            } catch (EmptyClipboardException e) {
+                if (source == Source.CLIPBOARD) throw e;
+            }
+        }
+
+        if (!player.hasPermission("worldedit.clipboard.copy")) throw Lang.NO_PERM.problem();
+        var region = session.getSelection(actor.getWorld());
+        var min = region.getMinimumPoint();
+        var max = region.getMaximumPoint();
+        long limit = plugin.getConfig().getInt("Options.max-volume", 32768);
+        // Bound the backing array even for non-cuboid selections.
+        long area = (1L + max.x() - min.x()) * (1L + max.z() - min.z());
+        if (area > limit || area * (1L + max.y() - min.y()) > limit) throw Lang.TOO_LARGE.problem();
+        var world = player.getWorld();
+        if (min.y() < world.getMinHeight() || max.y() >= world.getMaxHeight()) throw Lang.UNAVAILABLE.problem();
+        for (int x = min.x() >> 4; x <= max.x() >> 4; x++) {
+            for (int z = min.z() >> 4; z <= max.z() >> 4; z++) {
+                if (!world.isChunkLoaded(x, z)) throw Lang.UNAVAILABLE.problem();
+            }
+        }
+        var result = new BlockArrayClipboard(region);
+        var copy = new ForwardExtentCopy(actor.getWorld(), region, result, min);
+        copy.setCopyingEntities(false);
+        Operations.complete(copy);
+        return result;
+    }
+
+    void create(Player player, String name, Source source) throws IOException, WorldEditException {
         validateName(name);
         if (names().stream().anyMatch(name::equalsIgnoreCase)) {
             throw Lang.ALREADY_EXISTS.problem(name);
         }
-        var session = WorldEdit.getInstance().getSessionManager().get(BukkitAdapter.adapt(player));
-        var clipboard = transformed(session.getClipboard());
+        var clipboard = capture(player, source);
+        boolean empty = true;
+        for (var point : clipboard.getRegion()) {
+            if (!clipboard.getBlock(point).getBlockType().getMaterial().isAir()) {
+                empty = false;
+                break;
+            }
+        }
+        if (empty) throw Lang.EMPTY_SCHEMATIC.problem();
         var yaml = directions();
+        yaml.set("Directions." + name, null);
         yaml.set("Schematics." + name, Facing.fromYaw(player.getLocation().getYaw()).name());
         Path out = dir.resolve(name + ".schem");
         Path temp = Files.createTempFile(dir, "saving-", ".tmp");
@@ -184,6 +239,7 @@ final class SchematicManager {
         Path path = file(name);
         var yaml = directions();
         Files.delete(path);
+        yaml.set("Directions." + name, null);
         yaml.set("Schematics." + name, null);
         save(yaml, index);
     }

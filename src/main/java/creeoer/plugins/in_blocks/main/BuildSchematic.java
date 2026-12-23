@@ -43,7 +43,7 @@ public final class BuildSchematic {
     }
 
     private final String name;
-    private final Facing author;
+    private final Facing original, author;
     private final int width, depth;
     private final List<Cell> cells;
 
@@ -59,11 +59,29 @@ public final class BuildSchematic {
         sizeY = region == null ? cells.stream().mapToInt(Cell::y).max().orElseThrow() + 1
             : region.getDimensions().y();
         this.name = name;
-        this.author = author;
+        this.original = this.author = author;
         this.width = width;
         this.depth = depth;
         this.cells = cells.stream().sorted(Comparator.comparingInt(Cell::y)
             .thenComparingInt(Cell::x).thenComparingInt(Cell::z)).toList();
+    }
+
+    private BuildSchematic(BuildSchematic source, Facing direction) {
+        name = source.name;
+        region = source.region;
+        width = sizeX = source.sizeX;
+        sizeY = source.sizeY;
+        depth = sizeZ = source.sizeZ;
+        cells = source.cells;
+        original = source.original;
+        author = direction;
+    }
+
+    Facing direction() { return author; }
+    Facing originalDirection() { return original; }
+
+    BuildSchematic withDirection(Facing direction) {
+        return direction == author ? this : new BuildSchematic(this, direction);
     }
 
     /** WorldEdit 7 source clipboard. Changes to it do not change the placement plan. */
@@ -74,11 +92,11 @@ public final class BuildSchematic {
         return cells.stream().map(c -> c.data.getMaterial().name()).sorted().toList();
     }
 
-    // Bind issued items to the actual layout, independent of the file encoding.
+    // Keep the 2.0.0 item fingerprint even when an admin corrects the direction.
     String revision() {
         try {
             var digest = MessageDigest.getInstance("SHA-256");
-            digest.update((author + ":" + sizeX + ":" + sizeY + ":" + sizeZ + "\n").getBytes(StandardCharsets.UTF_8));
+            digest.update((original + ":" + sizeX + ":" + sizeY + ":" + sizeZ + "\n").getBytes(StandardCharsets.UTF_8));
             for (Cell cell : cells) {
                 String entry = cell.x + ":" + cell.y + ":" + cell.z + ":" + cell.data.getAsString() + "\n";
                 digest.update(entry.getBytes(StandardCharsets.UTF_8));

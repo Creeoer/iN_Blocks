@@ -28,6 +28,23 @@ class CatalogueTest {
     }
 
     @Test
+    void correctionsPreserveLegacyMetadataAndAreRemovedOnDelete(@TempDir Path dir) throws Exception {
+        var plugin = mock(iN_Blocks.class);
+        when(plugin.getName()).thenReturn("iN_Blocks");
+        when(plugin.getDataFolder()).thenReturn(dir.toFile());
+        var manager = new SchematicManager(plugin);
+        Files.createFile(dir.resolve("schematics/hut.schematic"));
+        var index = Files.writeString(dir.resolve("schematics.yml"), "Schematics:\n  hut: EAST\n");
+        manager.setDirection("hut", Facing.NORTH);
+        var yaml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(index.toFile());
+        assertEquals("EAST", yaml.getString("Schematics.hut"));
+        assertEquals("NORTH", yaml.getString("Directions.hut"));
+        assertThrows(IllegalArgumentException.class, () -> manager.setDirection("missing", Facing.NORTH));
+        manager.delete("hut");
+        assertFalse(Files.readString(index).contains("hut"));
+    }
+
+    @Test
     void eventAccessorsPreserveSourceDimensionsIncludingAir() {
         var clipboard = mock(com.sk89q.worldedit.extent.clipboard.Clipboard.class);
         var size = com.sk89q.worldedit.math.BlockVector3.at(3, 9, 2);

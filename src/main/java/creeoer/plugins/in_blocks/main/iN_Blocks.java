@@ -57,7 +57,7 @@ public final class iN_Blocks extends JavaPlugin {
             if (language.contains("messages") && !language.isConfigurationSection("messages")) {
                 throw new InvalidConfigurationException("messages must contain YAML keys");
             }
-            if (!language.contains("prefix") && !language.contains("items.label")) {
+            if (!language.contains("messages.direction-usage")) {
                 var original = file.toPath();
                 var backup = original.resolveSibling("lang.yml.bak");
                 if (!Files.exists(backup)) Files.copy(original, backup);

@@ -1,6 +1,7 @@
 package creeoer.plugins.in_blocks.main;
 
 import com.sk89q.worldedit.EmptyClipboardException;
+import com.sk89q.worldedit.IncompleteRegionException;
 import com.sk89q.worldedit.WorldEditException;
 import creeoer.plugins.in_blocks.objects.Lang;
 import org.bukkit.command.*;
@@ -43,7 +44,7 @@ final class Commands implements CommandExecutor {
             }
             return true;
         }
-        if (!Set.of("list", "reload", "create", "delete", "give").contains(sub)) return usage(sender, Lang.COMMANDS);
+        if (!Set.of("list", "reload", "create", "setdirection", "delete", "give").contains(sub)) return usage(sender, Lang.COMMANDS);
         if (!sender.hasPermission("in." + (sub.equals("delete") ? "remove" : sub))) {
             Lang.NO_PERM.send(sender);
             return true;
@@ -56,13 +57,35 @@ final class Commands implements CommandExecutor {
                     else Lang.LIST.send(sender, String.join(", ", names));
                 }
                 case "create" -> {
-                    if (args.length != 2) return usage(sender, Lang.CREATE_USAGE);
+                    if (args.length < 2 || args.length > 3) return usage(sender, Lang.CREATE_USAGE);
                     if (!(sender instanceof Player player)) {
                         Lang.CONSOLE.send(sender);
                         return true;
                     }
-                    plugin.schematics.create(player, args[1]);
+                    var source = args.length == 2 ? SchematicManager.Source.AUTO : switch (args[2].toLowerCase(Locale.ROOT)) {
+                        case "selection" -> SchematicManager.Source.SELECTION;
+                        case "clipboard" -> SchematicManager.Source.CLIPBOARD;
+                        default -> throw Lang.CREATE_USAGE.problem();
+                    };
+                    plugin.schematics.create(player, args[1], source);
                     Lang.CREATE.send(player, args[1], Facing.fromYaw(player.getLocation().getYaw()));
+                }
+                case "setdirection" -> {
+                    if (args.length < 2 || args.length > 3) return usage(sender, Lang.DIRECTION_USAGE);
+                    Facing direction;
+                    if (args.length == 3) {
+                        try {
+                            direction = Facing.valueOf(args[2].toUpperCase(Locale.ROOT));
+                        } catch (IllegalArgumentException e) {
+                            throw Lang.INVALID_DIRECTION.problem();
+                        }
+                    } else if (sender instanceof Player player) {
+                        direction = Facing.fromYaw(player.getLocation().getYaw());
+                    } else {
+                        return usage(sender, Lang.DIRECTION_USAGE);
+                    }
+                    plugin.schematics.setDirection(args[1], direction);
+                    Lang.DIRECTION_SAVED.send(sender, args[1], direction);
                 }
                 case "delete" -> {
                     if (args.length != 2) return usage(sender, Lang.DELETE_USAGE);
@@ -87,6 +110,8 @@ final class Commands implements CommandExecutor {
                     else Lang.RELOAD_FAILED.send(sender);
                 }
             }
+        } catch (IncompleteRegionException e) {
+            Lang.NO_SELECTION.send(sender);
         } catch (EmptyClipboardException e) {
             Lang.EMPTY_CLIPBOARD.send(sender);
         } catch (Lang.Problem e) {
