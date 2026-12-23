@@ -23,7 +23,9 @@ final class Previews implements Listener {
     private final Map<UUID, Preview> active = new ConcurrentHashMap<>();
 
     private record Preview(Player player, BuildSchematic schematic, Location anchor, EquipmentSlot hand,
-                           Facing facing, List<BuildSchematic.Step> steps, boolean survival, BukkitTask timeout) {}
+                           Facing facing, List<BuildSchematic.Step> steps, boolean survival, BukkitTask timeout) {
+        boolean displayOnly() { return hand == null; }
+    }
 
     Previews(iN_Blocks plugin) { this.plugin = plugin; }
 
@@ -64,6 +66,27 @@ final class Previews implements Listener {
         });
     }
 
+    void preview(Player player, String name) throws IOException {
+        if (active.containsKey(player.getUniqueId()) || plugin.builds.has(player)) throw Lang.PREVIEW_ERROR.problem();
+        var location = player.getLocation();
+        var anchor = new Location(player.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ());
+        show(player, plugin.schematics.load(name), anchor, null, Facing.fromYaw(location.getYaw()));
+    }
+
+    boolean displaying(Player player, String name) {
+        var preview = active.get(player.getUniqueId());
+        return preview != null && preview.displayOnly() && preview.schematic.getName().equals(name);
+    }
+
+    Facing reference(Player player, String name) {
+        return displaying(player, name) ? active.get(player.getUniqueId()).schematic.direction()
+            : Facing.fromYaw(player.getLocation().getYaw());
+    }
+
+    void closeDisplay(Player player, String name) {
+        if (displaying(player, name)) close(player);
+    }
+
     private boolean clear(Player p, Location anchor, List<BuildSchematic.Step> steps) {
         if (!plugin.regions.allows(p, anchor, Material.CHEST) || !anchor.getBlock().getType().isAir()) return false;
         for (var side : List.of(BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST)) {
@@ -78,7 +101,7 @@ final class Previews implements Listener {
     }
 
     private void show(Player p, BuildSchematic schematic, Location anchor, EquipmentSlot hand, Facing facing) {
-        boolean survival = plugin.survival();
+        boolean survival = hand != null && plugin.survival();
         var steps = schematic.plan(facing, survival);
         if (!clear(p, anchor, steps)) {
             Lang.BAD_PLACE.send(p);
@@ -93,7 +116,8 @@ final class Previews implements Listener {
         }, seconds * 20L);
         active.put(p.getUniqueId(), new Preview(p, schematic, anchor, hand, facing, steps, survival, timer));
         for (var step : steps) p.sendBlockChange(step.at(anchor), step.data());
-        Lang.PREVIEW.send(p, seconds, facing);
+        if (hand == null) Lang.DISPLAY.send(p, schematic.getName(), schematic.direction(), seconds);
+        else Lang.PREVIEW.send(p, seconds, facing);
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
@@ -109,11 +133,26 @@ final class Previews implements Listener {
     }
 
     boolean answer(Player p, String reply) {
-        Preview preview = reply.equals("rotate") ? active.get(p.getUniqueId()) : close(p);
+        Preview preview = active.get(p.getUniqueId());
         if (preview == null) return false;
+        if (preview.displayOnly() && reply.equals("yes")) {
+            Lang.DISPLAY_ONLY.send(p);
+            return true;
+        }
+        if (!reply.equals("rotate")) close(p);
         if (reply.equals("rotate")) {
             try {
-                show(p, preview.schematic, preview.anchor, preview.hand, preview.facing.turn(1));
+                if (preview.displayOnly()) {
+                    if (!p.hasPermission("in.preview") || !plugin.permitted(p, preview.schematic.getName())) {
+                        close(p);
+                        throw Lang.NO_PERM.problem();
+                    }
+                    // Rotate the structure clockwise while keeping the site in front of the player.
+                    var rotated = preview.schematic.withDirection(preview.schematic.direction().turn(-1));
+                    show(p, rotated, preview.anchor, null, preview.facing);
+                } else {
+                    show(p, preview.schematic, preview.anchor, preview.hand, preview.facing.turn(1));
+                }
             } catch (Lang.Problem e) {
                 e.send(p);
             }
